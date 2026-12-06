@@ -589,6 +589,11 @@ and this project uses [semantic versioning](https://semver.org/spec/v2.0.0.html)
 - The linter moved forward one minor version. Nothing a user installs changed:
   it does not reach the add-in itself.
 
+- Two build-time helper packages, `cross-spawn` and `minimatch`, moved to their
+  patched releases to clear open `npm audit` advisories (one critical, one
+  low). Both are only used by the development tools, so nothing a user installs
+  changed. Only the lockfile moved.
+
 ### Changed — what the store listing tells Microsoft's reviewers
 
 - **The test deck is now a link rather than an attachment.** The testing notes
