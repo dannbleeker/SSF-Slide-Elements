@@ -119,6 +119,11 @@ worse than no row at all, because the next reader builds on it.
 | `PowerPoint.run` batching fails to load properties reliably after `context.sync()`, web only (office-js#6363) | SSF-Charts' central failure; SSF-Merge's `deckRead` probe | **Relevant, and re-triaged 2026-09-11.** The deck read does not batch across proxies: one `PowerPoint.run`, one collection load and one `getCount` queued before a single sync, both read after it, and nothing loaded across a proxy that outlived a sync. |
 | The web forces a full presentation save on every `context.sync()`, read-only syncs included (office-js#6329) | SSF-Charts' `KNOWN_ISSUES`; no row in SSF-Merge | **Relevant.** Every host call this add-in makes is a sync, so they stay few and batched. |
 | No supported way to declare which HOSTS an add-in supports; Partner Center derives the Packages list from `<Requirements>`, and narrowing that block to force a host out fails validation with "No Supported Office Products" (office-js#6658, filed by SSF-Charts) | SSF-Charts' `KNOWN_ISSUES` | **Relevant to the submission, triaged 2026-09-16.** The mirror of the sibling's case: it wanted PowerPoint on the web off its list, while this add-in intends all four hosts and has measured two. This manifest carries no `<Requirements>` by design, so the Packages tab lists every host — wanted, and also no lever if a validator finds a Mac or iPad defect. **Never reach for a `<Requirements>` block to drop a host**: that is the workaround this issue records failing, and it turns one host's defect into a package with no supported products. Fix it, or withdraw the host in Partner Center. |
+| `getSelectedShapes()` sometimes answers EMPTY while a shape is selected, web and desktop (office-js#4222) | SSF-Charts' `KNOWN_ISSUES`; SSF-Merge's probe | **Relevant, bounded, triaged 2026-12-15.** `selectedShape` reads the selection for an element that lands at the cursor, and an empty answer falls back to the slide centre, the documented answer for no selection (`docs/DESIGN.md` section 5). The element lands in the wrong place rather than not at all. No retry on the strength of a closed issue. |
+| `setSelectedSlides` throws while the NOTES pane holds the selection, desktop only (office-js#3552) | SSF-Charts' `KNOWN_ISSUES` | **Relevant, contained, triaged 2026-12-15.** `selectSlide`, the jump, is the one caller and already names this issue: a raise is its `error` branch, and a jump is claimed only when the selection read back names the slide. Question 7's Windows sheet of 2026-09-14 did not have the notes pane focused, so this case is unmeasured here. |
+| `setSelectedSlides()` can leave `context.sync()` pending on the web, "SlideType is none" (office-js#7111) | SSF-Charts' `KNOWN_ISSUES` | **Relevant, bounded, triaged 2026-12-15 on the title.** The same one caller: `selectSlide` runs under `BUDGET.read`, so a hang costs the budget and is reported as the host not saying, never as a jump made. Question 7 on the web, 2026-09-14, answered in 998 ms and 1,146 ms. |
+| `insertSlidesFromBase64` does not preserve the source theme or fonts (office-js#6891) | SSF-Charts' `KNOWN_ISSUES`; SSF-Merge's `TRIAGED` | **Relevant, harmless by construction, triaged 2026-12-15.** The package handed back is the user's own deck reduced to one slide, so its theme is the destination's, and the insert passes `KeepSourceFormatting`. Reopen if the thread shows explicit run-level fonts dropped too. |
+| Read-only `context.sync()` triggers autosave on the web (office-js#6740) | SSF-Charts' `KNOWN_ISSUES`; SSF-Merge's `TRIAGED` | **Relevant, as office-js#6329's duplicate.** Same mechanism, same answer: syncs stay few and batched. Nothing separate to do. |
 | `getcount-populates-same-sync` — the count is right while the list is empty | SSF-Charts' `FAKE_BASELINE` | **Relevant, and re-triaged 2026-09-11.** The deck read does do a collection load, and this finding is why the scalar count rides in the same batch and wins the disagreement. |
 | `getitemat-past-end` — what the host does past the end of a collection | SSF-Charts' `FAKE_BASELINE` | **Relevant.** No paging was built, so what it bounds is removing the replaced slide by index if the deck moved. |
 | `which-end-a-short-read-drops` | SSF-Charts' `FAKE_BASELINE` | **Relevant.** A short read that is not a prefix makes a slide NUMBER wrong, not merely a list shorter, and this add-in addresses the slide the user is on by position. |
@@ -131,11 +136,14 @@ worse than no row at all, because the next reader builds on it.
 
 ### The rows that are no exposure
 
-The other 51 rows — counted 2026-09-12, three fewer than on 2026-09-08
-because the shape-collection rows moved off NO EXPOSURE — are about surfaces
+The other 69 rows — counted 2026-12-15, eighteen more than the 51 of
+2026-09-12, after the weekly sweep's issue #97 brought 23 new findings of which
+eighteen were no exposure — are about surfaces
 this add-in never touches: adding shapes through the API, grouping, creation
 ids, held shape and slide proxies, tags written through a proxy, bindings,
-pictures, rasterising, layouts and masters, rotation and presets. Reading the
+pictures, rasterising, layouts and masters, rotation and presets, tables and
+hyperlinks, custom XML parts, tags read through the API, and defects in Excel
+and Word rather than PowerPoint. Reading the
 SELECTED shapes is no longer on that list: `selectedShape` loads that
 collection for an element that lands at the cursor. Each row in `TRIAGED` says which surface it is not, so a later reader
 can see the check was made. They become exposure the moment anything here adds
