@@ -281,6 +281,52 @@ export const TRIAGED = {
     "NO EXPOSURE — what the API reports as a rotated shape's box. Nothing here reads a shape through the API; an element arrives as slide markup in the package.",
   "charts:question:named-preset-resolves":
     "NO EXPOSURE — whether a geometric preset name resolves when drawn through the API. Nothing here draws through the shape collection.",
+  "charts:issue:6183":
+    "NO EXPOSURE — PowerPoint on the web applies `left` and not `top` when both are set on a shape in one sync. Nothing here moves a shape through the API; an element's position is written into `<a:xfrm>` in the package before the insert. Triaged 2026-12-15.",
+  "charts:issue:6948":
+    "NO EXPOSURE — `customXmlParts.getByNamespace(...).getItemOrNullObject` throws for a missing id on desktop. Nothing in `src/` calls `customXmlParts` or any `getItemOrNullObject`; the add-in's metadata is tag parts in the package. Checked 2026-12-15.",
+  "charts:issue:4121":
+    "NO EXPOSURE — `addLine` comes out bent when given a zero height or width. No line, and no shape of any kind, is added through the API here. Triaged 2026-12-15.",
+  "charts:issue:4222":
+    "RELEVANT, bounded — `getSelectedShapes()` sometimes answers an EMPTY array while a shape is selected, web and desktop. `selectedShape` in `src/office/powerpoint.ts` calls it, for an element that lands at the cursor, and an empty answer there is indistinguishable from nothing selected. It falls back to the slide centre, which is the documented answer for no selection (`docs/DESIGN.md` section 5): the element lands, in the wrong place, and the user can move it. No retry is added on the strength of a closed issue. Triaged 2026-12-15.",
+  "charts:issue:3552":
+    'RELEVANT, contained — `setSelectedSlides` throws when the NOTES pane holds the selection, desktop only. `selectSlide` (the jump in "Used in this deck") is the one caller, and its comment already cites this issue: a raise is the `error` branch, and `jumpOutcome` claims a jump only when the selection read back names the slide. Probe question 7 measured the call on Windows on 2026-09-14 without the notes pane focused, so this case is still unmeasured here. Triaged 2026-12-15.',
+  "charts:issue:3715":
+    "NO EXPOSURE on the path taken — `insertSlidesFromBase64` loses centre alignment on inserted text boxes, but the repro passes `UseDestinationTheme` and `insertPackage` passes `KeepSourceFormatting`. If that argument is ever changed, this issue is the cost. Checked 2026-12-15.",
+  "charts:issue:6130":
+    "NO EXPOSURE — PowerPoint table cells read back no fill or border colour through the API. The harvest reads table columns out of the deck's markup (`src/core/catalogue`), and nothing reads a table through the API. Triaged 2026-12-15.",
+  "charts:issue:6933":
+    "NO EXPOSURE — setting `font.color` or `font.underline` does not visually override hyperlink theme formatting (desktop). Nothing here writes font properties through the API; an element's runs are copied into the package as authored. Triaged 2026-12-15.",
+  "charts:issue:4988":
+    "NO EXPOSURE — Excel table creation slows down while heavy workbooks are open. EXCEL, not PowerPoint; it reaches the sibling's sweep on a shared search term.",
+  "charts:issue:5537":
+    "NO EXPOSURE — `Document.insertFileFromBase64()` strips web extension settings, WORD ON MAC. This add-in calls `Presentation.insertSlidesFromBase64`, a different method on a different host, and stores nothing in document settings.",
+  "charts:issue:6237":
+    "NO EXPOSURE — loading the tags of a DATE PLACEHOLDER throws `InvalidParam passed to GetItem(id)` on the web. Nothing here reads tags through the API: `readShapeTags` (`src/core/pptx/tags.ts`) reads `<p:custDataLst>` and the `ppt/tags` parts out of the package `getFileAsync` returned, so a placeholder's tags are never asked of the host. Checked 2026-12-15.",
+  "charts:issue:6195":
+    "NO EXPOSURE — `Table.mergeCells` and `TableCell.resize` behave unlike the documentation. No table is created or changed through the API here; see `issue:6130`.",
+  "charts:issue:6129":
+    "NO EXPOSURE — TextRuns inside PowerPoint table cells are read-only through the API. No table cell text is written through the API here; see `issue:6130`.",
+  "charts:issue:6906":
+    "NO EXPOSURE — `Shape.textFrame` throws for table shapes, and table cell text cannot be reached. Nothing in `src/` calls `textFrame`. Checked 2026-12-15.",
+  "charts:issue:6891":
+    "RELEVANT, harmless by construction — `insertSlidesFromBase64` does not preserve the source theme or fonts when called from an add-in (closed; thread unread). The package handed back is the user's OWN deck as `getFileAsync` read it, reduced to one slide, so its theme and masters are the destination's; `insertPackage` passes `KeepSourceFormatting`. The library elements' runs are spliced into that slide and resolve against the user's theme on purpose. REOPEN if the thread shows explicit run-level fonts being dropped. Triaged 2026-12-15.",
+  "charts:issue:6740":
+    "RELEVANT — PowerPoint Online: `context.sync()` on read-only operations triggers autosave. The independent duplicate of `issue:6329`, which is the row to read: same mechanism, same exposure, nothing separate to do. Triaged 2026-12-15.",
+  "charts:issue:6414":
+    "NO EXPOSURE — Windows versus Mac performance discrepancy around `getItemOrNullObject` (closed; title only). Nothing in `src/` calls any `getItemOrNullObject`. Mac has no answer sheet here, so Mac timing in general is unmeasured, not ruled out (`docs/DESIGN.md` section 9). Triaged 2026-12-15.",
+  "charts:issue:7015":
+    "NO EXPOSURE for the product — on the web, `context.sync()` never settles after `exportAsBase64Presentation()` on decks of about 4MB and up. The add-in deliberately reads with `getFileAsync` and never calls `exportAsBase64Presentation` (`issue:6867`). The probe's question 4 arm does call it, on the small `template/probe-comments.pptx`; pointed at a big deck it could hang, and the arm is bounded. Checked 2026-12-15.",
+  "charts:issue:7040":
+    "NO EXPOSURE — `presentation.customXmlParts` omits parts not referenced from `p:custDataLst`. This add-in reads and writes no custom XML part through the API; its metadata is tag parts in `ppt/tags/tagN.xml`, related from the shapes' `custDataLst` in the package. Checked 2026-12-15.",
+  "charts:issue:7049":
+    "NO EXPOSURE — on the web, when one `context.sync()` changes several slides only the last is redrawn. Every sync here that changes the deck changes ONE slide: `insertPackage` inserts a one-slide package and `removeSlideAt` deletes one slide, each in its own `PowerPoint.run`, and a run over N slides is N such cycles. A stale view would be `issue:6498`'s support answer. Checked 2026-12-15.",
+  "charts:issue:7098":
+    "NO EXPOSURE — on the web, `setSelectedShapes` hangs when moving the selection to another shape. This add-in never calls `setSelectedShapes` (CLAUDE.md host rules); see `issue:3083`. Triaged 2026-12-15.",
+  "charts:issue:7111":
+    'RELEVANT, bounded — on the web, `setSelectedSlides()` can leave `context.sync()` pending with an internal "SlideType is none" error (open; title only). `selectSlide` is the one caller, for the jump in "Used in this deck", and it runs under `withTimeout` at `BUDGET.read`: a hang costs the budget and the jump is reported as the host not saying where it is, never as moved (`src/host/jump.ts`). Probe question 7 did not see it on the web on 2026-09-14 (998 ms and 1,146 ms). Triaged 2026-12-15.',
+  "charts:question:group-members-report-geometry":
+    "NO EXPOSURE — whether the members of a group, read back through the API, report their own position and size. The splice groups an element's shapes in `<p:grpSp>` markup in the package, and nothing reads a shape's geometry through the API except `selectedShape`, which reads the selection's first item, not a group's members.",
 };
 
 /**
