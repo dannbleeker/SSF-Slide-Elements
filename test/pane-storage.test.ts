@@ -202,7 +202,7 @@ describe("telling a deck nobody has opened from one whose user shut everything",
     // `writes` puts `open` in on every save whatever its value, which is what
     // makes its absence mean "never written" rather than "nothing was open".
     const [, deck] = writes("deck-1", { ...EMPTY, open: [] }, 0);
-    expect(firstVisit((deck?.[1] ?? {}) as Parameters<typeof firstVisit>[0])).toBe(false);
+    expect(firstVisit(deck?.[1] ?? {})).toBe(false);
   });
 });
 
