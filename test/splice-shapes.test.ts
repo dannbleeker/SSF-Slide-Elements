@@ -260,7 +260,9 @@ describe("ids the destination slide is not already using", () => {
      * and `splice.ts` asks this function for `highestShapeId(spTree) + 1`, so
      * every id the splice then writes is built on top of it.
      */
-    const timing = `<p:cTn ${NS} id="2147483649"/>`;
+    // Under the ceiling `highestShapeId` stops counting at, or the ceiling is
+    // what refuses it and the name half goes unasked.
+    const timing = `<p:cTn ${NS} id="33"/>`;
     expect(highestShapeId(tree(sp(11), timing)), "a timing node was read as a shape").toBe(11);
   });
 
@@ -309,6 +311,9 @@ describe("ids the destination slide is not already using", () => {
     // PowerPoint reads a shape id as a signed 32-bit number; one more than the
     // largest is a file it repairs.
     expect(highestShapeId(tree(sp(12), sp(2_147_483_647)))).toBe(12);
+    // Where the counting stops, exactly: a hundred thousand below the largest.
+    expect(highestShapeId(tree(sp(12), sp(2_147_383_647)))).toBe(2_147_383_647);
+    expect(highestShapeId(tree(sp(12), sp(2_147_383_648)))).toBe(12);
   });
 
   it("answers the same first free id when the fragment has nothing to renumber", () => {

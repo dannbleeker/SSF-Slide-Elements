@@ -69,6 +69,7 @@ import { elementOf, openAtFirst } from "./search.js";
 import {
   EMPTY,
   RECENT_DEPTH,
+  STEP_TITLE,
   arrowTo,
   escapeCloses,
   moveableAfter,
@@ -642,12 +643,15 @@ async function heldBy(pkg: Pkg, size: { width: number; height: number }): Promis
 
 async function load(): Promise<void> {
   set({ problem: undefined, library: undefined });
+  // Also what makes a second failure audible: a live region is read on change,
+  // and "Try again" failing the same way would leave the same words in it.
+  announce(STEP_TITLE.loading);
   try {
     index = await loadIndex();
   } catch (e) {
-    set({
-      problem: `The library did not load: ${readable(e)}. That is usually the network rather than a fault in the add-in.`,
-    });
+    const problem = `The library did not load: ${readable(e)}. That is usually the network rather than a fault in the add-in.`;
+    set({ problem });
+    announce(problem);
     return;
   }
   // The index first, so tiles are on screen while the deck is being measured.
@@ -913,18 +917,15 @@ async function insert(id: string, once?: "onto" | "new"): Promise<void> {
 
     const targetId = current?.id;
     if (targetId === undefined) {
+      const detail =
+        "PowerPoint would not say which slide you are on, so nothing was inserted. Click a slide and try again.";
       set({
         busy: false,
         busyWith: undefined,
         notice: undefined,
-        outcome: {
-          ok: false,
-          byHand: false,
-          name: element.name,
-          detail:
-            "PowerPoint would not say which slide you are on, so nothing was inserted. Click a slide and try again.",
-        },
+        outcome: { ok: false, byHand: false, name: element.name, detail },
       });
+      announce(detail);
       return;
     }
 
@@ -1729,8 +1730,8 @@ async function stampEvery(
  * the start, which is sound because a cycle only rewrites the slide it targets
  * and leaves every other slide's bytes as they were.
  *
- * Run on Windows on 2026-09-23, over 39 slides with one dragged mid-run; a run
- * on the web is not measured. `docs/DESIGN.md` section 15 has the round.
+ * Run on the web on 2026-09-13, over three slides, and on Windows on 2026-09-23,
+ * over 39 with one dragged mid-run. `docs/DESIGN.md` section 15 has both.
  */
 async function removeEverywhere(id: string): Promise<void> {
   const plan = state.removing;
@@ -2256,6 +2257,9 @@ function onInput(event: Event): void {
  * focus.
  */
 function onKey(event: KeyboardEvent): void {
+  // A key is not the finger lifting. Where a long press ends in a `contextmenu`
+  // and no click, the click it was waiting for would be the one Enter raises.
+  pressOpened = false;
   const inSearch = event.target instanceof HTMLInputElement;
   // Not with Ctrl, Cmd or Alt held: those are PowerPoint's and the browser's.
   // Shift is let through, because it is how a Danish keyboard types a slash.

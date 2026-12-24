@@ -1127,10 +1127,27 @@ describe("when the library does not arrive", () => {
     const pane = await openPane();
     await settle();
     expect(pane.querySelector("h1")?.textContent).toBe("The library did not load");
+    expect(document.getElementById("announcer")?.textContent, "the failure was never announced").toContain(
+      "The library did not load",
+    );
     const button = pane.querySelector("button.primary") as HTMLButtonElement;
     expect(button.textContent).toBe("Try again");
     expect(button.disabled).toBe(false);
     expect(pane.querySelector("p.blocked")?.textContent).toContain("the site did not answer");
+  });
+
+  it("says it again when trying again fails the same way", async () => {
+    // A live region is read on CHANGE, and both failures are the same words.
+    const pane = await openPane();
+    await settle();
+    const said: string[] = [];
+    const region = document.getElementById("announcer") as HTMLElement;
+    const watch = new MutationObserver(() => said.push(region.textContent ?? ""));
+    watch.observe(region, { childList: true, characterData: true, subtree: true });
+    (pane.querySelector("button.primary") as HTMLElement).click();
+    await settle();
+    watch.disconnect();
+    expect(said.at(-1), "the second failure was silent").toContain("The library did not load");
   });
 });
 
@@ -1644,6 +1661,31 @@ describe("the other insert target, on right-click", () => {
     tile().dispatchEvent(tap);
     await settle();
     expect(tap.defaultPrevented, "an ordinary tap was swallowed").toBe(false);
+  });
+
+  it("does not swallow Enter after a long press whose click never came", async () => {
+    // A touch laptop: the finger opens the menu, the keyboard answers it. Enter
+    // on a button is a keydown and then a click with no pointer event before it.
+    const pane = await openWithTiles();
+    const tile = pane.querySelector('[data-action="tile"]') as HTMLElement;
+    tile.dispatchEvent(new PointerEvent("pointerdown", { pointerType: "touch", bubbles: true }));
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    const item = (): HTMLElement => pane.querySelector('[data-action="other-target"]') as HTMLElement;
+    item().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    const enter = new MouseEvent("click", { bubbles: true, cancelable: true });
+    item().dispatchEvent(enter);
+    await settle();
+    expect(enter.defaultPrevented, "Enter was taken for the finger lifting").toBe(false);
+  });
+
+  it("says aloud that PowerPoint would not name the slide", async () => {
+    deckBase64 = await Pkg.open(await makeDeck([{ paragraphs: [["First"]] }])).then((p) => p.toBase64());
+    const pane = await openWithTiles();
+    host.current = undefined;
+    (pane.querySelector('[data-action="tile"]') as HTMLElement).click();
+    await vi.waitFor(() =>
+      expect(document.getElementById("announcer")?.textContent).toContain("would not say which slide you are on"),
+    );
   });
 });
 

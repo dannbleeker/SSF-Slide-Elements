@@ -32,7 +32,7 @@ small file that says where that page is.
 
 | Piece | What it does | State |
 | --- | --- | --- |
-| The pane | Opens from **Slide elements** on the Home tab, shows its build, checks the host | built |
+| The pane | Opens from **Slide elements** on the Home tab and checks that your PowerPoint can run it | built |
 | The library | Two curated decks of elements — boxes, flows, tables, markers, stamps — harvested into the catalogue the pane reads | built |
 | The picker | Browse the library by section, search it, see where each element lands | built |
 | The insert | Drop the chosen element onto the slide you are on, formatting intact | built |
@@ -41,18 +41,18 @@ small file that says where that page is.
 | Colours | An element takes the theme of the deck you put it in, or keeps the library's own — one setting behind the gear | built |
 | Used in this deck | Which library elements are already in the open deck, and which slides they are on | built |
 | What your slide already has | The preview card shows the shapes already on your slide, in grey, behind where the element would land | built |
-| Remove from N slides | Taking a stamp off every slide it is on, in one click, after asking | built, and run on PowerPoint for the web on 2026-09-13 |
-| Stamping several slides | Select several slides and a stamp lands on every one of them | built, not yet run on a real PowerPoint |
+| Remove from N slides | Taking a stamp off every slide it is on, in one click, after asking | built, and run on PowerPoint for the web on 2026-09-13 and on Windows on 2026-09-23 |
+| Stamping several slides | Select several slides and a stamp lands on every one of them | built, and run on PowerPoint for the web on 2026-09-13 and on Windows on 2026-09-23 and 2026-09-24 |
 | Jumping to a slide | Clicking a slide number in **Used in this deck** to go to that slide | built, and run on the web on 2026-09-13; PowerPoint's answer is checked on every click |
 | Installing from AppSource | Finding the add-in under Insert → Add-ins instead of sideloading a manifest | planned |
 
 ## The pane
 
-Open it from the ribbon: **Script Lab** is not it — look for **Slide elements**.
+Open it from the ribbon: the **Slide elements** button on the **Home** tab.
 The pane shows one of three screens.
 
 **Loading the library.** The catalogue is fetched from the add-in's own site.
-It is about 190 KB and takes a moment; an element's own markup and pictures are
+It is about 170 KB and takes a moment; an element's own markup and pictures are
 fetched only when you insert it.
 
 **Slide elements**, once it has arrived. Top to bottom:
@@ -104,11 +104,10 @@ fetched only when you insert it.
 - **stamping several slides at once.** Select more than one slide in the slide
   strip, then click a stamp or a marker: it lands on every slide you selected,
   one at a time, and the footer says which slide it is on and how far through it
-  is. If a step cannot be confirmed the run stops there and the footer says how
-  far it got, so you always know what the deck holds. The pane cannot undo this
-  one — PowerPoint's own `Ctrl+Z` can — and it says so when it finishes.
-  If a step cannot be confirmed the run stops and tells you which of two
-  things happened: the deck is as it was, or it has a slide too many because
+  is. The pane cannot undo this one — PowerPoint's own `Ctrl+Z` can — and it says
+  so when it finishes.
+  If a step cannot be confirmed the run stops there, and the footer says how far
+  it got and which of two things happened: the deck is as it was, or it has a slide too many because
   a copy went in and the original could not be taken away — and in that case
   do not simply try again, because another attempt adds another copy. On a
   PowerPoint that cannot tell the add-in which, it says so rather than

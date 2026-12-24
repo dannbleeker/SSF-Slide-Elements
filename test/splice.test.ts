@@ -1278,6 +1278,39 @@ describe("a deck whose slide size is not the library's", () => {
   });
 });
 
+describe("a slide whose shape tree carries an extension list of its own", () => {
+  it("keeps that list last, where the schema puts it, for one shape and for several", async () => {
+    // PowerPoint writes one while a slide is being co-authored.
+    const pkg = await Pkg.open(await destination());
+    const slide = (await pkg.slidePaths())[1] as string;
+    const doc = await pkg.doc(slide);
+    const cSld = child(doc.documentElement, P_NS, "cSld") as Element;
+    const spTree = child(cSld, P_NS, "spTree") as Element;
+    const extLst = doc.createElementNS(P_NS, "p:extLst");
+    const ext = doc.createElementNS(P_NS, "p:ext");
+    ext.setAttribute("uri", "{00000000-0000-0000-0000-000000000000}");
+    extLst.appendChild(ext);
+    spTree.appendChild(extLst);
+    const deck = await pkg.toBytes();
+
+    for (const group of [true, false]) {
+      const report = await splice({
+        deck,
+        slide: 1,
+        element: asSplice(element("hvid-kasse-2x1-vertikale")),
+        options: { target: "onto", group, colours: "deck" },
+        catalogue: catalogueFor(),
+        store,
+      });
+      const tree = await treeOf(await Pkg.open(report.base64), report.slidePath);
+      const names = Array.from(tree.childNodes).map((n) => (n as Element).localName);
+      expect(names.at(-1), "a shape was written after the extension list").toBe("extLst");
+      expect(names.filter((n) => n === "extLst")).toHaveLength(1);
+      expect(report.shapes).toBe(group ? 1 : 4);
+    }
+  });
+});
+
 describe("a slide that carries a comment", () => {
   /**
    * A modern comment as PowerPoint for the web writes one.

@@ -560,10 +560,10 @@ exception for width.
   element is untouched by any of this: three selected slides would be three
   copies of a slide the user asked for once.
 
-  **Not measured on a real host.** The cycle shape is the one the removal has
-  run on PowerPoint for the web (2026-09-13); this payload has not, and
-  `selectedSlides` — the read behind it — has never been asked of a real
-  PowerPoint for more than its first item.
+  **Run on both hosts since:** a stamp onto three selected slides on the web
+  (2026-09-13) and on Windows (2026-09-23), and onto sixty on Windows
+  (2026-09-24), where `selectedSlides` was asked for sixty items and answered
+  sixty. Section 15 has the rounds.
 
 ## 6. Inserting
 
@@ -729,9 +729,9 @@ exception for width.
     a part is the one class of mistake that produces a file PowerPoint calls
     damaged.
 
-  **Not measured.** No round has run this against a real PowerPoint. The
-  mechanism is the insert's, measured on the web and on Windows, but a SEQUENCE
-  of them has not been, and section 15 says so.
+  **Run on both hosts since**, a sequence of cycles included: three slides on
+  the web (2026-09-13) and thirty-nine on Windows (2026-09-23), the second with
+  a slide dragged while it ran. Section 15 has both.
 - **Tags at insert**: every inserted shape or group carries the element's key
   and the catalogue version in a shape tag, written in the package before the
   insert because a slide the run just added does not resolve by id.
@@ -1102,10 +1102,9 @@ record saying "checked" would licence somebody to make.
 
 Each is written so a single round settles it. The probe that asks them is a
 Script Lab snippet, not a pane: `docs/PROBE.md` says why, and how each question
-is put, and the sheets are filed under `docs/host-answers/`. **Questions 1 to 7
-are answered on the web and on Windows**, and section 15 reads every sheet;
-question 8, added on 2026-09-24 for the Undo, has not been asked on any host.
-Questions 1 to 6 were asked before the splice and the picker were built;
+is put, and the sheets are filed under `docs/host-answers/`. **All eight are
+answered on the web and on Windows**, question 8 last, on 2026-09-24, and
+section 15 reads every sheet. Questions 1 to 6 were asked before the splice and the picker were built;
 question 4 was settled last, on the Windows pair of 2026-09-14 against
 `template/probe-comments.pptx`. Question 7 arrived after them, with the jump,
 and was answered on both platforms on 2026-09-14. Mac and iPad have had no
@@ -1138,8 +1137,8 @@ round at all, so every answer below is borrowed there.
    later, and a creation id unique on each (section 15). The web's "later" came
    3188 ms and a `getFileAsync` after the insert, which is what makes it a real
    test of settling rather than a fast re-read.
-   `undoAim` in `src/host/insert.ts` is the check that was waiting on it, and
-   it landed the same day; what it has NOT had is a host round of its own.
+   `undoAim` in `src/host/insert.ts` is the check that was waiting on it. It
+   landed the same day, and so did a round of its own on each host.
 
 ## 14. Build order
 
@@ -1150,8 +1149,8 @@ each one ends in a fresh PDF print of both decks:
 
 1. **English placeholder text** — DONE 2026-09-11, section 2.
 2. **The rules text into notes** — already true where it was checked: the
-   "gode regler for flowcharts" box is in the notes of the 16:9 deck's flowchart
-   slide and on no slide. The 4:3 deck's equivalent guidance is the 276
+   "gode regler for flowcharts" box was in the notes of the 16:9 deck's flowchart
+   slide, which has since left the library, and on no slide. The 4:3 deck's equivalent guidance is the 276
    off-slide shapes, which are out of every element already. Nothing found that
    still needs moving; re-check before calling it closed.
 3. **The collection marker line** — `SSF: ét element pr. figur` is in the notes
@@ -1550,8 +1549,8 @@ four collection slides, 42 without a group — were taken before the removals of
 under any definition of "group" the record states.
 
 **Borrowed, dated, and read back rather than trusted:** `setSelectedSlides`,
-the one selection write this add-in makes (the jump in section 4). No sheet of
-this repo's measures it. SSF-Charts' self-test archive does, on PowerPoint for
+the one selection write this add-in makes (the jump in section 4). When it was
+built no sheet of this repo's measured it. SSF-Charts' self-test archive does, on PowerPoint for
 the web: 2,429 selection-ladder rungs over about 347 rounds between 2026-08-13
 and 2026-09-04, every rung answered, none silent, none refused; its wedge
 finding is `setSelectedShapes([id])` on build `55011a3`, and `setSelectedSlides`
@@ -1562,8 +1561,8 @@ claims nothing it did not see. Probe question 7 was the arm that would turn this
 paragraph into a measured one, and it did, on the web on 2026-09-14: the call
 moved the view to the slide asked for in 1,146 ms, put the previous selection
 back, and the next selection read answered in 567 ms. **On the web this is now
-measured here rather than borrowed.** Windows and Mac are still the sibling's
-and the tracker's.
+measured here rather than borrowed**, and on Windows since later the same day (7
+ms, above). Mac and iPad are still the sibling's and the tracker's.
 
 **A run of several cycles, and Stop, measured on Windows on 2026-09-23** against
 `090e97c` — the pane read its own `data-build` off the document before anything

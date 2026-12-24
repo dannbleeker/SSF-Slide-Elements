@@ -75,6 +75,11 @@ function everyElement(root: Element): Element[] {
  */
 const MAX_COUNTED_ID = 2_147_383_647;
 
+/** Is this the `<p:cNvPr>` that states a shape's id? */
+function namesShape(el: Element): boolean {
+  return el.namespaceURI === P_NS && el.localName === "cNvPr";
+}
+
 /**
  * The highest `<p:cNvPr id>` anywhere in a shape tree.
  *
@@ -86,11 +91,16 @@ const MAX_COUNTED_ID = 2_147_383_647;
 export function highestShapeId(spTree: Element): number {
   let max = 0;
   for (const el of everyElement(spTree)) {
-    if (el.namespaceURI !== P_NS || el.localName !== "cNvPr") continue;
+    if (!namesShape(el)) continue;
     const n = Number(el.getAttribute("id") ?? 0);
     if (Number.isSafeInteger(n) && n <= MAX_COUNTED_ID && n > max) max = n;
   }
   return max;
+}
+
+/** Is this the end of a connector that is glued to a shape? Its `id` is that shape's. */
+function isConnectorEnd(el: Element): boolean {
+  return el.namespaceURI === A_NS && ["stCxn", "endCxn"].includes(el.localName ?? "");
 }
 
 /**
@@ -119,8 +129,8 @@ export function renumber(fragment: Document, from: number): number {
   const glued: Element[] = [];
   for (const shape of topLevel(fragment)) {
     for (const el of everyElement(shape)) {
-      if (el.namespaceURI === A_NS && (el.localName === "stCxn" || el.localName === "endCxn")) glued.push(el);
-      if (el.namespaceURI !== P_NS || el.localName !== "cNvPr") continue;
+      if (isConnectorEnd(el)) glued.push(el);
+      if (!namesShape(el)) continue;
       const was = el.getAttribute("id");
       // The first shape to state an id keeps it: a fallback picture repeats the
       // id of the frame it stands in for, and the frame is what a line is on.
@@ -142,7 +152,7 @@ export function renumber(fragment: Document, from: number): number {
 export function shapeIdsIn(shape: Element): string[] {
   const out: string[] = [];
   for (const el of everyElement(shape)) {
-    const id = el.namespaceURI === P_NS && el.localName === "cNvPr" ? el.getAttribute("id") : null;
+    const id = namesShape(el) ? el.getAttribute("id") : null;
     if (id) out.push(id);
   }
   return out;
@@ -163,8 +173,7 @@ export function unglue(spTree: Element, taken: Iterable<string>): void {
   const gone = new Set(taken);
   for (const id of shapeIdsIn(spTree)) gone.delete(id);
   for (const el of everyElement(spTree)) {
-    if (el.namespaceURI !== A_NS || (el.localName !== "stCxn" && el.localName !== "endCxn")) continue;
-    if (gone.has(el.getAttribute("id") ?? "")) el.parentNode?.removeChild(el);
+    if (isConnectorEnd(el) && gone.has(el.getAttribute("id") ?? "")) el.parentNode?.removeChild(el);
   }
 }
 

@@ -552,9 +552,12 @@ export async function splice(request: SpliceRequest): Promise<SpliceReport> {
   const doc = spTree.ownerDocument;
   if (!doc) throw new Error(`ssf-slide-elements: ${rebuilt} belongs to no document`);
   const added: Element[] = [];
+  // Before the tree's own `<p:extLst>` when it has one: the schema makes that
+  // the LAST child, and a shape written after it is a slide PowerPoint repairs.
+  const extLst = child(spTree, P_NS, "extLst") ?? null;
   for (const shape of topLevel(fragment)) {
     const imported = doc.importNode(shape, true);
-    spTree.appendChild(imported);
+    spTree.insertBefore(imported, extLst);
     added.push(imported);
   }
 

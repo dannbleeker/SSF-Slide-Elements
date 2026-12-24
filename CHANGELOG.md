@@ -65,9 +65,20 @@ and this project uses [semantic versioning](https://semver.org/spec/v2.0.0.html)
   those seconds could be replaced by a copy of a different one. The add-in now
   notices, changes nothing, and asks you to try again.
 
+- **Inserting onto a slide that several people have edited together** no longer
+  risks a file PowerPoint wants to repair. Such a slide can carry a hidden list
+  that has to come last, and the element was written after it.
+
 - **Taking an element off a slide leaves your own shapes alone** even when one
   of them shares an internal number with the element, and leaves an empty group
   of yours where it was.
+
+- **A screen reader is told about two more failures**: when the library does not
+  load, and when PowerPoint will not say which slide you are on. Both were shown
+  and not spoken.
+
+- **Enter works after a long press.** On a touch laptop, opening a tile's menu
+  with a finger and answering it with the keyboard did nothing the first time.
 
 - **A run that is cut short says when it does not know.** If PowerPoint stopped
   answering halfway through a slide, the message said the rest of the deck was
