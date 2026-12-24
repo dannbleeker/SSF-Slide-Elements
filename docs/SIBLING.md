@@ -1,16 +1,16 @@
 # What we know from the siblings, and how it gets here
 
-Nothing this repo knows about the PowerPoint host was learned here. It was
-learned by [SSF-Charts](https://github.com/dannbleeker/SSF-Charts) over its
+Most of what this repo knows about the PowerPoint host was not learned here. It
+was learned by [SSF-Charts](https://github.com/dannbleeker/SSF-Charts) over its
 real-host rounds against PowerPoint on the web, and carried into
 [SSF-Merge](https://github.com/dannbleeker/SSF-Merge), which triaged every one
 of those findings against its own package route and added three answer sheets
 of its own. SSF Slide Elements held no host code at all when this file was
-written, on 2026-09-08. It has since run its own probe on PowerPoint for the
-web (four sheets under `docs/host-answers/`, 2026-09-10) and its own product
-round on the same host (2026-09-11), so some of what follows is now measured
-here rather than borrowed, and the rows say which. Everything about Windows,
-Mac and iPad is still a recording from one of those two projects.
+written, on 2026-09-08. It has since run its own probe and its own product
+rounds on PowerPoint for the web and on Windows (`docs/host-answers/`, and
+`docs/DESIGN.md` section 15), so some of what follows is now measured here
+rather than borrowed, and the rows say which. Everything about Mac and iPad is
+still a recording from one of those two projects.
 
 That is a debt, and it does not settle itself. This file is the single place
 sibling-derived knowledge lives: what each finding is, what was done about it
@@ -109,7 +109,7 @@ worse than no row at all, because the next reader builds on it.
 | A stale shape proxy answers `InvalidParam passed to GetItem(id)` (office-js#2903); waiting after `slides.add()` cost SSF-Charts 18 of 19 probe answers in one round | SSF-Charts, tried and reverted | **Adopted as doctrine.** Nothing here reads through a proxy after the insert, and waiting after an add is on the rejected list. |
 | `addTextBox` deletes the SELECTED shape on the web (office-js#2775) | SSF-Charts' `dropShapeSelection` | **Relevant as a class, not a call.** Nothing here adds a text box, but an insert lands while the user may have something selected. SSF-Merge's probe asks whether a SLIDE insert survives a standing selection rather than assuming it. |
 | A picture cannot be inserted while a shape is selected, and `setSelectedShapes([])` may never resolve (office-js#3698) | SSF-Charts' selection ladder | **Relevant as the same class.** `setSelectedShapes` itself is never made here; whether a slide insert is safe with a standing selection is what SSF-Merge's probe asks, unanswered as of 2026-09-08. |
-| `setSelectedSlides` does NOT wedge the web host: SSF-Charts calls it in shipped code (`showSlide`) and its selection ladder ran it in every archived round, 2,429 rungs over about 347 rounds between 2026-08-13 and 2026-09-04, none silent, none refused; the one wedge that family measured was `setSelectedShapes([id])` on build `55011a3` | SSF-Charts' `docs/ROUND-LOOP-JOURNAL.md` and `rounds/*.json`, read 2026-09-12 | **Adopted, for the web, with a read-back.** The jump in "Used in this deck" (2026-09-12) is the one place this add-in writes a selection; `src/host/jump.ts` claims a jump only when the selection read back names the slide. Not measured by that sibling or by this repo on Windows or Mac (office-js#3552 says desktop throws while the notes pane has focus); probe question 7 is the arm that measures it, and re-verdicts this row when a sheet answers. |
+| `setSelectedSlides` does NOT wedge the web host: SSF-Charts calls it in shipped code (`showSlide`) and its selection ladder ran it in every archived round, 2,429 rungs over about 347 rounds between 2026-08-13 and 2026-09-04, none silent, none refused; the one wedge that family measured was `setSelectedShapes([id])` on build `55011a3` | SSF-Charts' `docs/ROUND-LOOP-JOURNAL.md` and `rounds/*.json`, read 2026-09-12 | **Adopted, for the web, with a read-back.** The jump in "Used in this deck" (2026-09-12) is the one place this add-in writes a selection; `src/host/jump.ts` claims a jump only when the selection read back names the slide. That sibling never measured it on a desktop; probe question 7 did here, on the web and on Windows, on 2026-09-14, and both moved the view and answered afterwards. Mac and iPad are still borrowed, and office-js#3552 says desktop throws while the notes pane has focus. |
 | A collection load over ~50 items answers short (office-js#4272) | `ID_PAGE` in SSF-Charts' renderer; `ID_PAGE = 20` in SSF-Merge | **Relevant, and re-triaged 2026-09-11.** This row promised the sibling's paging, and the paging was never built. The deck read is a plain collection load, guarded instead by the deck's scalar count in the same batch: when the list is shorter than the count, no index is handed out. Both callers turn the list into an index and the removal after an insert is positional, so a wrong index is a wrong slide. |
 | The web uppercases tag KEYS internally and needs the uppercased spelling to read them back (office-js#6079) | SSF-Charts' tag writer; SSF-Merge's keys are uppercase | **Relevant, and honoured.** Every insert writes `SSF_SLIDE_ELEMENT` and `SSF_SLIDE_ELEMENTS_CATALOGUE`, uppercase from the first day as this row asked. |
 | A `SlideRange` id lacks the deck's `#suffix` (office-js#2474) | SSF-Charts' selection code | **Relevant.** Whatever names the slide the user is on matches by prefix and refuses two matches rather than guessing. |
@@ -128,7 +128,7 @@ worse than no row at all, because the next reader builds on it.
 | `getitemat-past-end` — what the host does past the end of a collection | SSF-Charts' `FAKE_BASELINE` | **Relevant.** No paging was built, so what it bounds is removing the replaced slide by index if the deck moved. |
 | `which-end-a-short-read-drops` | SSF-Charts' `FAKE_BASELINE` | **Relevant.** A short read that is not a prefix makes a slide NUMBER wrong, not merely a list shorter, and this add-in addresses the slide the user is on by position. |
 | `how-many-collection-reads-a-context-survives` | SSF-Charts' `PENDING_QUESTIONS`; SSF-Merge's paging loop | **Smaller than it was, re-triaged 2026-09-11.** There is no paging, so there is no loop: one `PowerPoint.run` per read, one collection load inside it, and no context accumulates reads either way. |
-| `delete-then-lookup` — whether a deleted slide still resolves | SSF-Charts' `FAKE_BASELINE` | **Adopted as doctrine, re-verdicted 2026-09-11.** The replaced slide is removed by position, highest index first, and the deck is re-counted rather than the call believed. "Remove from N slides" is a SECOND caller of the same delete and runs it once per slide; each cycle is counted back before the next one starts. |
+| `delete-then-lookup` — whether a deleted slide still resolves | SSF-Charts' `FAKE_BASELINE` | **Adopted as doctrine, re-verdicted 2026-09-11.** The replaced slide is removed by position, and the deck is re-counted rather than the call believed. "Remove from N slides" is a SECOND caller of the same delete and runs it once per slide; each cycle is counted back before the next one starts. |
 | `scratch-slides-returned` — whether a probe gets its slides back | SSF-Charts' positional sweep; SSF-Merge's triple-clamped undo | **Adopted as doctrine, re-verdicted 2026-09-11.** Any removal here is positional and clamped. The deck-wide removal can stop half-way — by design, at the first cycle the deck's own size does not confirm — and says how far it got, which is the opposite failure to 45 slides nobody asked for. |
 | `shapes-by-index-vs-items` — whether a shape collection answers the same by index and by items | SSF-Charts' `FAKE_BASELINE` | **Corrected 2026-09-12, and it had been wrong.** The row said "a collection this add-in never loads". It loads one: `selectedShape` (`src/office/powerpoint.ts`) calls `getSelectedShapes()` and loads four properties of its items, for an element that lands at the cursor. The exposure is bounded rather than absent — only `items[0]` is read, and a selection is rarely near the ~50 the ceiling is about, so a short read that still carries item 0 gives the same answer and one that carries none falls back to the slide centre, which is what `docs/DESIGN.md` section 5 already promises. Every other shape read here is out of the package. |
 | `shapes-items-count-honest` — whether that collection's count matches its items | SSF-Charts' `FAKE_BASELINE` | **Corrected 2026-09-12 with the row above**, whose false premise it inherited. Nothing here turns on that count: the one shape collection this add-in loads is read for its first item alone. Where a short read does cost something is the SLIDE collection, and that is office-js#4272's row. |
@@ -164,8 +164,12 @@ product defect this way, which is the argument for the read.
 
 ## What we learned that the siblings have not
 
-Nothing about the host yet. Two things about a sibling's repository, found
-while copying it, are worth carrying back to SSF-Merge:
+About the host, what `docs/DESIGN.md` section 15 records: the slide listing names
+a just-inserted slide by the creation id its package carried, on the web and on
+Windows, which is not what SSF-Charts measured for a slide `slides.add()` made.
+
+Two things about a sibling's repository, found while copying it, are worth
+carrying back to SSF-Merge:
 
 - Its unified manifest names the 64px colour icon where the v1.17 schema asks
   for 192×192.

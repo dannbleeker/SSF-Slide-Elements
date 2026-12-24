@@ -348,6 +348,83 @@ describe("a stamp the user has since grouped with a shape of their own", () => {
     expect(packageProblems(await partsOf(await after.toBytes()))).toEqual([]);
   });
 
+  it("lets go of a line the user drew to the element, and only at that end", async () => {
+    // The number is free once the box is gone and the next insert may take it,
+    // so a line still naming it comes back glued to a stranger.
+    const pkg = await Pkg.open(await afterInserting(ID));
+    const path = (await pkg.slidePaths())[0] as string;
+    const ours = (await readShapeTags(pkg, path))[0]?.shapeId ?? "";
+    expect(ours).not.toBe("");
+    const line = (id: number, from: string, to: string): string =>
+      `<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="${id}" name="Min streg"/><p:cNvCxnSpPr>` +
+      `<a:stCxn id="${from}" idx="0"/><a:endCxn id="${to}" idx="1"/></p:cNvCxnSpPr><p:nvPr/></p:nvCxnSpPr><p:spPr/></p:cxnSp>`;
+    const box =
+      `<p:sp><p:nvSpPr><p:cNvPr id="901" name="Min egen kasse"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr/></p:sp>` +
+      line(902, ours, "901");
+    const xml = await pkg.text(path);
+    pkg.setText(path, xml.replace("</p:spTree>", `${box}</p:spTree>`));
+
+    const report = await removeElement({ deck: await pkg.toBase64(), slide: 0, element: ID });
+    const after = await (await Pkg.open(report.base64)).text(report.slidePath);
+    expect(after, "the line itself went").toContain("Min streg");
+    expect(after, "still glued to the box that is gone").not.toContain("stCxn");
+    expect(after, "the end on the user's own box came loose").toMatch(/endCxn id="901"/);
+  });
+
+  it("keeps a line on a shape that states the same id as the element", async () => {
+    const pkg = await Pkg.open(await afterInserting(ID));
+    const path = (await pkg.slidePaths())[0] as string;
+    const ours = (await readShapeTags(pkg, path))[0]?.shapeId ?? "";
+    const theirs =
+      `<p:sp><p:nvSpPr><p:cNvPr id="${ours}" name="Min egen kasse"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr/></p:sp>` +
+      `<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="902" name="Min streg"/><p:cNvCxnSpPr><a:stCxn id="${ours}" idx="0"/>` +
+      `</p:cNvCxnSpPr><p:nvPr/></p:nvCxnSpPr><p:spPr/></p:cxnSp>`;
+    const xml = await pkg.text(path);
+    pkg.setText(path, xml.replace("</p:spTree>", `${theirs}</p:spTree>`));
+
+    const report = await removeElement({ deck: await pkg.toBase64(), slide: 0, element: ID });
+    const after = await (await Pkg.open(report.base64)).text(report.slidePath);
+    expect(after).toContain(`<a:stCxn id="${ours}"`);
+  });
+
+  it("leaves the user's own shape that states the SAME id as the element", async () => {
+    // PowerPoint opens a slide holding one id twice, and other generators write
+    // them. The id is not the shape: the tag is on ours and not on theirs.
+    const pkg = await Pkg.open(await afterInserting(ID));
+    const path = (await pkg.slidePaths())[0] as string;
+    const tagged = await readShapeTags(pkg, path);
+    const doc = await pkg.doc(path);
+    const cSld = child(doc.documentElement, P_NS, "cSld") as Element;
+    const spTree = child(cSld, P_NS, "spTree") as Element;
+    const own = doc.createElementNS(P_NS, "p:sp");
+    const nvSpPr = doc.createElementNS(P_NS, "p:nvSpPr");
+    const cNvPr = doc.createElementNS(P_NS, "p:cNvPr");
+    cNvPr.setAttribute("id", tagged[0]?.shapeId ?? "");
+    cNvPr.setAttribute("name", "Min egen kasse");
+    nvSpPr.appendChild(cNvPr);
+    nvSpPr.appendChild(doc.createElementNS(P_NS, "p:cNvSpPr"));
+    nvSpPr.appendChild(doc.createElementNS(P_NS, "p:nvPr"));
+    own.appendChild(nvSpPr);
+    own.appendChild(doc.createElementNS(P_NS, "p:spPr"));
+    // And a group of theirs that was empty before anybody asked for anything.
+    const empty = doc.createElementNS(P_NS, "p:grpSp");
+    const nvGrpSpPr = doc.createElementNS(P_NS, "p:nvGrpSpPr");
+    const groupId = doc.createElementNS(P_NS, "p:cNvPr");
+    groupId.setAttribute("id", "950");
+    groupId.setAttribute("name", "Tom gruppe");
+    nvGrpSpPr.appendChild(groupId);
+    empty.appendChild(nvGrpSpPr);
+    empty.appendChild(doc.createElementNS(P_NS, "p:grpSpPr"));
+    spTree.appendChild(own);
+    spTree.appendChild(empty);
+
+    const report = await removeElement({ deck: await pkg.toBase64(), slide: 0, element: ID });
+    expect(report.removed).toBe(tagged.length);
+    const xml = await (await Pkg.open(report.base64)).text(report.slidePath);
+    expect(xml, "the user's own shape went with it").toContain("Min egen kasse");
+    expect(xml, "a group this removal did not empty went with it").toContain("Tom gruppe");
+  });
+
   it("keeps a group the extension list is not the only thing left in", async () => {
     // The pair: "ignore the extension list when counting" must not become
     // "remove a group that still holds the user's own shape".

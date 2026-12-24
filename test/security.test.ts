@@ -1,4 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs";
+// @ts-expect-error — jsdom ships no types, and this file wants one page loaded.
+import { JSDOM } from "jsdom";
 import { describe, expect, it } from "vitest";
 import { Pkg, resolveTarget } from "../src/core/pptx/pkg.js";
 import { parseXml } from "../src/core/pptx/xml.js";
@@ -336,6 +338,12 @@ describe("the privacy page says what the pane actually stores", () => {
   const pane = readFileSync("src/pane/main.ts", "utf8");
   const memory = readFileSync("src/host/memory.ts", "utf8");
 
+  it("does not claim the add-in makes no requests while the pane fetches its library", () => {
+    expect(readFileSync("src/pane/catalogue.ts", "utf8")).toContain("await fetch(");
+    expect(privacy).not.toMatch(/no network\s+requests/i);
+    expect(privacy.replace(/\s+/g, " ")).toContain("is its own files");
+  });
+
   it("does not claim nothing is stored while the pane writes to storage", () => {
     const writes = /localStorage\.setItem/.test(pane);
     expect(writes, "the pane no longer writes to localStorage — this guard needs rewriting, not deleting").toBe(true);
@@ -446,6 +454,26 @@ describe("the one script on the site", () => {
     expect(support).toContain("textContent");
     for (const sink of ["innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval("]) {
       expect(support, `the support page uses ${sink}`).not.toContain(sink);
+    }
+  });
+
+  /** What the page shows for an address, or undefined when it shows nothing. */
+  function shown(query: string): string | undefined {
+    const page = new JSDOM(support, {
+      url: `https://ssf-slide-elements.struktureretsundfornuft.dk/support.html${query}`,
+      runScripts: "dangerously",
+    }) as { window: { document: Document } };
+    const box = page.window.document.getElementById("from-pane") as HTMLElement;
+    return box.hidden ? undefined : (page.window.document.getElementById("from-pane-list")?.textContent ?? "");
+  }
+
+  it("shows what the add-in sends, and nothing for a word that merely LOOKS up", () => {
+    expect(shown("?build=4faaae5&host=PowerPoint&platform=OfficeOnline")).toBe(
+      "Build4faaae5AppPowerPointRunning inthe web",
+    );
+    // Every object answers for these without holding them.
+    for (const word of ["constructor", "toString", "__proto__", "hasOwnProperty"]) {
+      expect(shown(`?host=${word}&platform=${word}&build=${word}`), word).toBeUndefined();
     }
   });
 

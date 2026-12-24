@@ -505,7 +505,7 @@ const STATES = [
 // and knows where it put it, and naming a path that does not exist fails the
 // launch with an error about a missing executable rather than about anything
 // this script is for. `CHROMIUM` overrides both.
-const CONTAINER_CHROMIUM = "/opt/pw-browsers/chromium-1194/chrome-linux/chrome";
+const CONTAINER_CHROMIUM = "/opt/pw-browsers/chromium";
 const EXECUTABLE = process.env.CHROMIUM || (existsSync(CONTAINER_CHROMIUM) ? CONTAINER_CHROMIUM : undefined);
 
 /**

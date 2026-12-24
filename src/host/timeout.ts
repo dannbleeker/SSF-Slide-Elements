@@ -54,6 +54,8 @@ export const BUDGET = {
    * regardless.
    */
   glance: 4_000,
+  /** One static file off the add-in's own site. The largest is under a megabyte. */
+  fetch: 60_000,
 } as const;
 
 /**

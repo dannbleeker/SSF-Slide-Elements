@@ -13,8 +13,8 @@ deck and that no API call can take out again (measured on the web,
 
 ## Why a Script Lab snippet and not a probe pane
 
-Every host fact in this repository is borrowed from SSF-Charts and SSF-Merge,
-whose rounds against PowerPoint on the web are the reason `CLAUDE.md` says the
+Every host fact this repository started from was borrowed from SSF-Charts and
+SSF-Merge, whose rounds against PowerPoint on the web are the reason `CLAUDE.md` says the
 host lies about ids, accepts calls it does not perform, and answers differently
 on two runs of the same build. A pane that asked these questions would need
 hosting and a manifest re-install before the first answer; a Script Lab snippet
@@ -59,7 +59,7 @@ slide number it found so you can compare.
    nothing of a previous one is left behind.
 5. Make sure the **Script** tab is selected, not HTML, CSS or Libraries. Select
    everything in it and replace it with the whole of
-   [`probe/probe-snippet.ts`](../probe/probe-snippet.ts). It is about 70 KB; the
+   [`probe/probe-snippet.ts`](../probe/probe-snippet.ts). It is about 90 KB; the
    [raw file](https://raw.githubusercontent.com/dannbleeker/SSF-Slide-Elements/main/probe/probe-snippet.ts)
    is the easiest thing to select-all and copy. Leave the other three tabs
    alone; the snippet needs no libraries beyond the Office.js a blank snippet
@@ -344,7 +344,9 @@ Ctrl+Z was pressed and took the slide, but the second run did not complete, so
 the marker that first run wrote is still set in that deck's settings — the next
 probe run on it will take itself for a second run.
 
-`docs/host-answers/` is the count, not this line; Mac is still to come.
+`docs/host-answers/` is the count, not this list, and [the design
+record](DESIGN.md) reads every sheet, the pair of each host from 2026-09-14
+among them. Mac and iPad have none, and no round is planned before release.
 
 ## One answer is not evidence about your host
 

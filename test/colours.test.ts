@@ -71,6 +71,20 @@ describe("reading a deck's theme colours", () => {
     expect(colours["tx2"]).toBe("E7E6E6");
   });
 
+  it("resolves two accents the master swaps, each through the THEME and not through the other", async () => {
+    // Written back into the map it was reading, the second of the pair found
+    // the first one's new value and both came out one colour.
+    const pkg = await Pkg.open(
+      await makeDeck([{ paragraphs: [["One"]] }], {
+        scheme: OFFICE,
+        clrMap: { accent1: "accent2", accent2: "accent1" },
+      }),
+    );
+    const colours = await coloursOf(pkg, "ppt/theme/theme1.xml", "ppt/slideMasters/slideMaster1.xml");
+    expect(colours["accent1"]).toBe("ED7D31");
+    expect(colours["accent2"]).toBe("5B9BD5");
+  });
+
   it("walks slide, layout, master, theme", async () => {
     const pkg = await Pkg.open(await makeDeck([{ paragraphs: [["One"]] }], { scheme: OFFICE }));
     expect((await themeColoursFor(pkg, "ppt/slides/slide1.xml"))["accent2"]).toBe("ED7D31");

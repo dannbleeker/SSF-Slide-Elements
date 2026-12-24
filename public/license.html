@@ -91,7 +91,7 @@
 <main>
   <span class="tick"></span>
   <h1>Licence</h1>
-  <p class="updated">SSF Slide Elements &middot; last updated 16 September 2026</p>
+  <p class="updated">SSF Slide Elements &middot; last updated 24 December 2026</p>
 
   <p class="lede">SSF Slide Elements is open source under the MIT licence. This page carries that
     licence, the notices for the two libraries that ship inside the pane, and the answer to the
@@ -147,17 +147,27 @@ SOFTWARE.</pre>
 
   <h2>What ships inside the pane</h2>
   <p>The pane is built from this project's own source plus <strong>two</strong> third-party
-    libraries, both bundled into the file your browser downloads. They are listed here because a
-    reader is entitled to know what is running, not because either licence requires a hosted page.</p>
+    libraries, both bundled into the file your browser downloads. The first carries a few small
+    libraries of its own. The build strips the notices out of that file, so this page is where they
+    are kept: every one of them is under the MIT licence, whose text is the one quoted above, with
+    these copyright lines in place of ours.</p>
 
   <h3>JSZip 3.10.2 &mdash; MIT or GPL-3.0-or-later</h3>
   <p>Reads and writes the <code>.pptx</code> package, which is a zip. Dual-licensed by its authors;
     we take it under the <strong>MIT</strong> option.
     <a href="https://github.com/Stuk/jszip">github.com/Stuk/jszip</a></p>
+  <p>Copyright &copy; 2009-2016 Stuart Knightley, David Duponchel, Franz Buchinger, António Afonso.</p>
+  <p>Inside it: <strong>pako</strong>, MIT and Zlib, copyright &copy; 2014-2017 Vitaly Puzrin and
+    Andrei Tuputcyn, with the zlib it is a port of copyright &copy; 1995-2013 Jean-loup Gailly and Mark
+    Adler; <strong>lie</strong>, MIT, copyright &copy; 2014-2018 Calvin Metcalf and Jordan Harband; and
+    <strong>immediate</strong> and <strong>setimmediate</strong>, MIT, copyright &copy; 2012
+    Barnesandnoble.com, llc, Donavon West, Domenic Denicola and Brian Cavalier.</p>
 
   <h3>@xmldom/xmldom 0.9.12 &mdash; MIT</h3>
   <p>Parses and writes the XML parts inside that package.
     <a href="https://github.com/xmldom/xmldom">github.com/xmldom/xmldom</a></p>
+  <p>Copyright &copy; 2019 to present Christopher J. Brody and other contributors; copyright &copy;
+    2012-2017 @jindw and other contributors.</p>
 
   <h2>What does not ship inside the pane</h2>
   <p>Microsoft's <code>office.js</code> is loaded at run time from Microsoft's own content delivery

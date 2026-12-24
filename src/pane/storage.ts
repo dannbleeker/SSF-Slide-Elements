@@ -17,7 +17,7 @@
  * browser API is exactly the kind of thing this file is not for.
  */
 import { GLOBAL_KEY } from "../host/memory.js";
-import { DEFAULT_SETTINGS, type PaneState } from "./steps.js";
+import { DEFAULT_SETTINGS, type PaneState, type Settings } from "./steps.js";
 
 /**
  * One bucket as it comes back out of storage.
@@ -100,6 +100,22 @@ function ids(value: unknown): string[] {
   return value.filter((entry): entry is string => typeof entry === "string");
 }
 
+/**
+ * The three options, each only if it is a value the pane can be in.
+ *
+ * Spreading what was stored over the defaults took any value at all, and one
+ * from a build that spelled an option differently left the gear showing neither
+ * choice as pressed while the insert acted on a word it does not know.
+ */
+function settingsFrom(value: unknown): Settings {
+  const kept = (typeof value === "object" && value !== null ? value : {}) as Partial<Record<keyof Settings, unknown>>;
+  return {
+    target: kept.target === "onto" || kept.target === "new" ? kept.target : DEFAULT_SETTINGS.target,
+    group: typeof kept.group === "boolean" ? kept.group : DEFAULT_SETTINGS.group,
+    colours: kept.colours === "deck" || kept.colours === "library" ? kept.colours : DEFAULT_SETTINGS.colours,
+  };
+}
+
 export function restored(machine: Stored, deck: Stored): Partial<PaneState> {
   return {
     favourites: ids(machine.favourites),
@@ -108,7 +124,7 @@ export function restored(machine: Stored, deck: Stored): Partial<PaneState> {
     // is exactly what a `?? {}` would have contributed. The `??`s around it are
     // not the same thing — those fill a VALUE, and without one the field comes
     // back `undefined` rather than empty.
-    settings: { ...DEFAULT_SETTINGS, ...deck.settings },
+    settings: settingsFrom(deck.settings),
     recent: ids(deck.recent),
     open: ids(deck.open),
     // Section 4 asks for the search and the tags back too, and for the size

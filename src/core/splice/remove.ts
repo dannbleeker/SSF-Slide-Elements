@@ -60,10 +60,10 @@
  */
 import { cloneSlide, creationIdOf } from "../pptx/clone.js";
 import { Pkg } from "../pptx/pkg.js";
-import { readShapeTags } from "../pptx/tags.js";
+import { readShapeTags, taggedShapes } from "../pptx/tags.js";
 import { P_NS, child } from "../pptx/xml.js";
 import { keepOnly } from "./listing.js";
-import { slideShapes } from "./shapes.js";
+import { shapeIdsIn, slideShapes, unglue } from "./shapes.js";
 
 export interface RemoveRequest {
   /** The user's deck, as `getFileAsync` handed it over. */
@@ -134,17 +134,6 @@ async function spTreeOf(pkg: Pkg, slidePath: string): Promise<Element> {
   return spTree;
 }
 
-/** A shape's `<p:cNvPr id>`, by the path the schema names for its kind. */
-function idOf(shape: Element): string | undefined {
-  for (const node of Array.from(shape.childNodes)) {
-    if (node.nodeType !== 1) continue;
-    const cNvPr = child(node as Element, P_NS, "cNvPr");
-    const id = cNvPr?.getAttribute("id");
-    if (id) return id;
-  }
-  return undefined;
-}
-
 /**
  * Rebuild one slide without an element, and answer the package to hand over.
  *
@@ -165,10 +154,7 @@ export async function removeElement(request: RemoveRequest): Promise<RemoveRepor
   }
   const source = paths[request.slide] as string;
 
-  const wanted = new Set(
-    (await readShapeTags(pkg, source)).filter((t) => t.element === request.element).map((t) => t.shapeId),
-  );
-  if (wanted.size === 0) {
+  if (!(await readShapeTags(pkg, source)).some((t) => t.element === request.element)) {
     throw new Error(
       `ssf-slide-elements: slide ${request.slide + 1} carries no "${request.element}" this add-in inserted`,
     );
@@ -176,7 +162,14 @@ export async function removeElement(request: RemoveRequest): Promise<RemoveRepor
 
   const rebuilt = await cloneSlide(pkg, source);
   const spTree = await spTreeOf(pkg, rebuilt);
+  // The shapes themselves, never their ids: see `taggedShapes`.
+  const wanted = new Set(
+    (await taggedShapes(pkg, rebuilt, await pkg.doc(rebuilt)))
+      .filter((t) => t.element === request.element)
+      .map((t) => t.shape),
+  );
   let removed = 0;
+  const taken: string[] = [];
   /**
    * Take the tagged shapes out, wherever the user has since put them.
    *
@@ -190,22 +183,27 @@ export async function removeElement(request: RemoveRequest): Promise<RemoveRepor
     for (const node of Array.from(container.childNodes)) {
       if (node.nodeType !== 1) continue;
       const shape = node as Element;
-      const id = idOf(shape);
-      if (id !== undefined && wanted.has(id)) {
+      if (wanted.has(shape)) {
+        taken.push(...shapeIdsIn(shape));
         container.removeChild(shape);
         removed += 1;
         continue;
       }
       if (shape.namespaceURI !== P_NS || shape.localName !== "grpSp") continue;
+      const before = removed;
       strip(shape);
       // A group with nothing left in it is not a group any more. PowerPoint
       // writes `<p:grpSp>` with at least one shape in it, and the schema says
       // the same; leaving an empty one behind would be this add-in producing
       // the very thing it refuses to produce elsewhere.
-      if (slideShapes(shape).length === 0) container.removeChild(shape);
+      //
+      // Only one THIS removal emptied: a group the user's deck already held
+      // empty is theirs, and not what they asked to have taken off.
+      if (removed > before && slideShapes(shape).length === 0) container.removeChild(shape);
     }
   };
   strip(spTree);
+  unglue(spTree, taken);
 
   // Read back off the REBUILT slide rather than trusting the loop: this is the
   // evidence the caller reports, and the whole point of the feature is that the

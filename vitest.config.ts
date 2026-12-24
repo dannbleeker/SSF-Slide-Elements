@@ -8,8 +8,8 @@ export default defineConfig({
     environment: "node",
     /**
      * Vitest's default is five seconds, and this suite does real work: several
-     * files harvest one or both committed library decks — 1.5 MB of .pptx, 117
-     * elements, a megabyte of markup — and the splice sweep runs every one of
+     * files harvest one or both committed library decks — 1.5 MB of .pptx and
+     * a megabyte of markup — and the splice sweep runs every one of
      * them through a package build and an integrity check.
      *
      * Those cases take six or seven seconds on a CI runner and about eleven

@@ -48,6 +48,14 @@ describe("what comes back out of the two buckets", () => {
     expect(got.settings).toEqual({ ...EMPTY.settings, target: "new" });
   });
 
+  it("falls back, option by option, on a stored setting the pane cannot be in", () => {
+    const settings = { target: "beside", group: "yes", colours: "library" } as unknown as PaneState["settings"];
+    expect(restored({}, { settings }).settings).toEqual({ ...EMPTY.settings, colours: "library" });
+    expect(restored({}, { settings: null as unknown as PaneState["settings"] }).settings).toEqual(EMPTY.settings);
+    const other = { target: "new", group: !EMPTY.settings.group, colours: "deck" } as PaneState["settings"];
+    expect(restored({}, { settings: other }).settings, "and keeps each one it can be in").toEqual(other);
+  });
+
   it("answers an empty pane for two empty buckets rather than undefined fields", () => {
     const got = restored({}, {});
     expect(got.favourites).toEqual([]);

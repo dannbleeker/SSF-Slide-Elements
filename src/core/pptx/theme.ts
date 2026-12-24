@@ -131,10 +131,14 @@ export async function coloursOf(pkg: Pkg, themePath: string, masterPath?: string
   const master = await pkg.doc(masterPath);
   const map = child(master.documentElement, P_NS, "clrMap");
   if (!map) return out;
+  // Read from the slots and not from `out`, which this loop is writing: a map
+  // that swaps two accents would otherwise resolve the second one through the
+  // first one's new value and give both names the same colour.
+  const slots: ThemeColours = { ...out };
   for (let i = 0; i < map.attributes.length; i++) {
     const attr = map.attributes.item(i);
     if (!attr) continue;
-    const slot = out[attr.value];
+    const slot = slots[attr.value];
     if (slot !== undefined) out[attr.name] = slot;
   }
   return out;

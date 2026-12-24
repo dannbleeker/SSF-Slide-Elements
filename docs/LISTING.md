@@ -9,8 +9,10 @@ holds the parts of it that can go stale — the name, the two descriptions and t
 three URLs are asserted equal to what the manifests actually carry, and every
 file named below is asserted to exist.
 
-**Nothing here has been submitted.** The submission itself is the owner's, and
-so is the decision under "Still the owner's" at the bottom.
+**Submitted on 2026-09-24 and sent back on 2026-09-30** over the pictures and
+nothing else, which have since been retaken; `docs/BACKLOG.md` carries what is
+left. Submitting it is the owner's, and so is the decision under "Still the
+owner's" at the bottom.
 
 ## The fields
 
@@ -80,8 +82,8 @@ so is the decision under "Still the owner's" at the bottom.
 >    three slides, nothing confidential on any of them — and open it in
 >    PowerPoint, or use any presentation of your own with at least two slides.
 > 2. On the **Home** tab, click **Slide elements**. The task pane opens on the
->    library that matches the deck's slide size, with the sections collapsed.
-> 3. Open a section — **White boxes** is the first — and click a tile. The
+>    library that matches the deck's slide size, with the first section open.
+> 3. Click a tile in the open section, **White boxes**, or open another. The
 >    element lands on the slide you are on. The footer says how many slides the
 >    deck had before and after, and offers **Undo**.
 > 4. Click **Undo**. The slide returns exactly as it was.

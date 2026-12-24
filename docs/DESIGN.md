@@ -560,10 +560,10 @@ exception for width.
   element is untouched by any of this: three selected slides would be three
   copies of a slide the user asked for once.
 
-  **Not measured on a real host.** The cycle shape is the one the removal has
-  run on PowerPoint for the web (2026-09-13); this payload has not, and
-  `selectedSlides` — the read behind it — has never been asked of a real
-  PowerPoint for more than its first item.
+  **Run on both hosts since:** a stamp onto three selected slides on the web
+  (2026-09-13) and on Windows (2026-09-23), and onto sixty on Windows
+  (2026-09-24), where `selectedSlides` was asked for sixty items and answered
+  sixty. Section 15 has the rounds.
 
 ## 6. Inserting
 
@@ -579,7 +579,7 @@ exception for width.
   original is aimed by the id at that index, and the same index is read back
   before the rebuilt slide is deleted, because the two are the same slide. That
   closes the window inside the undo. The window from the insert to the button
-  being pressed is **half closed**, since 2026-09-24. The entry holds the slide
+  being pressed is closed by three checks, since 2026-09-24. The entry holds the slide
   count the insert measured, and a press that finds a different count refuses,
   changes nothing and disarms (`undoRefusal`) — which catches a Ctrl+Z after an
   "as a new slide" insert, after which the undo deleted the user's next slide
@@ -587,16 +587,16 @@ exception for width.
   the user's own slide an "onto this slide" insert replaced, and refuses when
   that slide is back at the index (`undoAlreadyReverted`) — the manual's own
   Ctrl+Z-twice, which leaves the count where the insert left it. Neither costs
-  a host call. What they cannot see: a DRAG; a count that moved and moved back;
+  a host call. What they cannot see: a drag, which the
+  next check is for; a count that moved and moved back;
   and, on the web, a press quicker than the count's measured 2.8-second lag
   after a change, if a user's Ctrl+Z lags the way an insert does (unmeasured).
-  The drag is the half that stays open. It was written here
-  that no id could close it because "no id for it was ever obtainable"; that is
-  too strong — the shipped undo already reads the rebuilt slide's id from a
-  listing at the press — and the route that would close it keys the rebuilt
-  slide by the `p14:creationId` the engine writes, which the sheets show coming
-  back as the id's suffix in positional reads. Whether the LISTING shows it too
-  is unmeasured, so a probe arm asks first. `docs/BACKLOG.md` carries it.
+  A drag was the half left open, and it is closed on a host that marks its
+  slides: the press asks the deck's listing for the one slide carrying the
+  `p14:creationId` the engine wrote into the slide it inserted, and refuses when
+  that slide has gone, moved or been duplicated (`undoAim`). Probe question 8
+  licensed it on both hosts on 2026-09-24. Where a host marks nothing the
+  position is used as before.
 
   There was an **Again** beside it, repeating the last insert. It went on
   2026-09-16: the element it repeats is the first tile in **Recent**, drawn a
@@ -729,9 +729,9 @@ exception for width.
     a part is the one class of mistake that produces a file PowerPoint calls
     damaged.
 
-  **Not measured.** No round has run this against a real PowerPoint. The
-  mechanism is the insert's, measured on the web and on Windows, but a SEQUENCE
-  of them has not been, and section 15 says so.
+  **Run on both hosts since**, a sequence of cycles included: three slides on
+  the web (2026-09-13) and thirty-nine on Windows (2026-09-23), the second with
+  a slide dragged while it ran. Section 15 has both.
 - **Tags at insert**: every inserted shape or group carries the element's key
   and the catalogue version in a shape tag, written in the package before the
   insert because a slide the run just added does not resolve by id.
@@ -1102,10 +1102,9 @@ record saying "checked" would licence somebody to make.
 
 Each is written so a single round settles it. The probe that asks them is a
 Script Lab snippet, not a pane: `docs/PROBE.md` says why, and how each question
-is put, and the sheets are filed under `docs/host-answers/`. **Questions 1 to 7
-are answered on the web and on Windows**, and section 15 reads every sheet;
-question 8, added on 2026-09-24 for the Undo, has not been asked on any host.
-Questions 1 to 6 were asked before the splice and the picker were built;
+is put, and the sheets are filed under `docs/host-answers/`. **All eight are
+answered on the web and on Windows**, question 8 last, on 2026-09-24, and
+section 15 reads every sheet. Questions 1 to 6 were asked before the splice and the picker were built;
 question 4 was settled last, on the Windows pair of 2026-09-14 against
 `template/probe-comments.pptx`. Question 7 arrived after them, with the jump,
 and was answered on both platforms on 2026-09-14. Mac and iPad have had no
@@ -1138,8 +1137,8 @@ round at all, so every answer below is borrowed there.
    later, and a creation id unique on each (section 15). The web's "later" came
    3188 ms and a `getFileAsync` after the insert, which is what makes it a real
    test of settling rather than a fast re-read.
-   `undoAim` in `src/host/insert.ts` is the check that was waiting on it, and
-   it landed the same day; what it has NOT had is a host round of its own.
+   `undoAim` in `src/host/insert.ts` is the check that was waiting on it. It
+   landed the same day, and so did a round of its own on each host.
 
 ## 14. Build order
 
@@ -1150,8 +1149,8 @@ each one ends in a fresh PDF print of both decks:
 
 1. **English placeholder text** — DONE 2026-09-11, section 2.
 2. **The rules text into notes** — already true where it was checked: the
-   "gode regler for flowcharts" box is in the notes of the 16:9 deck's flowchart
-   slide and on no slide. The 4:3 deck's equivalent guidance is the 276
+   "gode regler for flowcharts" box was in the notes of the 16:9 deck's flowchart
+   slide, which has since left the library, and on no slide. The 4:3 deck's equivalent guidance is the 276
    off-slide shapes, which are out of every element already. Nothing found that
    still needs moving; re-check before calling it closed.
 3. **The collection marker line** — `SSF: ét element pr. figur` is in the notes
@@ -1550,8 +1549,8 @@ four collection slides, 42 without a group — were taken before the removals of
 under any definition of "group" the record states.
 
 **Borrowed, dated, and read back rather than trusted:** `setSelectedSlides`,
-the one selection write this add-in makes (the jump in section 4). No sheet of
-this repo's measures it. SSF-Charts' self-test archive does, on PowerPoint for
+the one selection write this add-in makes (the jump in section 4). When it was
+built no sheet of this repo's measured it. SSF-Charts' self-test archive does, on PowerPoint for
 the web: 2,429 selection-ladder rungs over about 347 rounds between 2026-08-13
 and 2026-09-04, every rung answered, none silent, none refused; its wedge
 finding is `setSelectedShapes([id])` on build `55011a3`, and `setSelectedSlides`
@@ -1562,8 +1561,8 @@ claims nothing it did not see. Probe question 7 was the arm that would turn this
 paragraph into a measured one, and it did, on the web on 2026-09-14: the call
 moved the view to the slide asked for in 1,146 ms, put the previous selection
 back, and the next selection read answered in 567 ms. **On the web this is now
-measured here rather than borrowed.** Windows and Mac are still the sibling's
-and the tracker's.
+measured here rather than borrowed**, and on Windows since later the same day (7
+ms, above). Mac and iPad are still the sibling's and the tracker's.
 
 **A run of several cycles, and Stop, measured on Windows on 2026-09-23** against
 `090e97c` — the pane read its own `data-build` off the document before anything
@@ -1881,16 +1880,22 @@ for exactly that reason, and the host now agrees: an insert onto an animated
 slide rebuilt it as SlideID 261 with its transition, its effect and its animated
 rectangle all still there.
 
-**An instrument reading worth keeping, because it cost an hour and nearly became
-a finding.** In this pane `chosen` is set by FOCUS (`onFocus`, via `focusin`),
+**An instrument reading that WAS a finding, corrected 2026-12-24.** In this pane `chosen` is set by FOCUS (`onFocus`, via `focusin`),
 while the INSERT is the tile's own click handler — and a click only fires when
 the press and the release land on the same element. Driving it over CDP at
 coordinates measured before a re-render, the press focused the tile and the
 release landed elsewhere: the tile went `chosen`, the primary button went live,
-and nothing was inserted. Read from outside, that is indistinguishable from "the
-product ignored a click". It is not: it is one click split in two by a scroll
-reset. So a round drives ONE of the two paths — a tile click, which inserts on
-its own — and never both, or it inserts twice.
+and nothing was inserted. This record called that one click split in two by a
+scroll reset, and a fault of the driver. It was the product ignoring a click.
+Focusing a tile chooses it, choosing it redrew the pane's whole body, and the
+button under the pointer was gone before it was let go: the first click on any
+tile inserted nothing and the second one worked. Measured on 2026-12-24 in
+Chromium with a real mouse and a stubbed host, press and release at the same
+unmoving coordinates; no round has repeated it inside PowerPoint. Nothing is
+redrawn now while the main button is down — the state changes at once, the
+drawing waits for the release, and a release the page never heard is noticed at
+the next move of the mouse or when the window loses focus. A round still drives
+a tile by ONE click and nothing else.
 
 **Measured, on PowerPoint on Windows, 2026-09-24 — the Undo's refusals, watched
 happening.** Build `49890b6`, the merged one, on a disposable copy of
@@ -2218,3 +2223,7 @@ All 2026-09-08, all the owner's, in the order they were taken.
 | A run that cannot confirm its insert asks the IDS whether the copy is in the deck, instead of assuming it is not. The confirmation is a COUNT, and one failed count covers two decks that need opposite sentences: an insert that never landed, and one that landed while something else moved the count back. The second leaves a copy, and the bare `break` there reported "The rest are as they were" over it — measured on Windows on 2026-09-24, a deck holding one slide twice with the stamp on the copy. `copyLanded` answers from the creation id the engine wrote, in three states rather than two, because treating "could not confirm" as "did not happen" is the defect itself; and on a host that marks no ids the pane now says it could not tell rather than choosing the nicer guess | measured, 2026-09-24 |
 | A cycle of a run asks the slide IDS whether its own delete landed, instead of reading a disagreeing count as one. Three realities produce one disagreement — the delete did not land, it landed and the user deleted a slide, it landed and the user added one — and the count cannot separate them, so all three were reported as "the deck has a slide too many", sending the reader after a duplicate that need not exist. Measured on Windows on 2026-09-23. The read is bought ONLY once the count has already disagreed, so an ordinary cycle pays nothing, and a read that does not answer still stops and says to look | measured, 2026-09-24 (#148) |
 | The validators' test deck is SERVED from the site (`public/validators.pptx`, held byte for byte to `template/validators.pptx`) and the testing notes link it, rather than being attached to the submission. Partner Center's notes-for-certification field takes text and nothing else, so the "the test deck attached to this submission" the notes carried for a fortnight pointed at a file that could never have been there. The site is where the notes already send a validator — the privacy and support pages — so the deck goes on the same origin rather than a file host or the repository, which Microsoft's submission rules forbid a listing URL from pointing at | 2026-09-24, on the submission being blocked |
+| Nothing is redrawn while the main mouse button is down, rather than teaching the draw to keep the pressed element — because the draw replaces the whole body, a browser fires a click only on an element that was both pressed and released, and focusing a tile redrew it: the first click on every tile did nothing | fixed in the build, 2026-12-24 |
+| An insert and a removal list the deck's slide ids either side of reading its bytes and refuse, changing nothing, when the two differ — the bytes are cut by position and aimed by id, a read has taken 40 seconds on a degraded web session, and a slide dragged in that window put one slide's copy in and took a different slide out with every count agreeing. A listing that does not answer refuses nothing | fixed in the build, 2026-12-24 |
+| Renumbering an element's shapes carries its connectors' `stCxn` and `endCxn` with it, and drops an end whose shape did not come along — left alone they named the destination slide's own shapes, so a hierarchy's lines were glued to the user's title. Seven of the 106 elements in each library have them | fixed in the build, 2026-12-24 |
+| A removal takes the shapes that carry the TAG rather than the shapes stating the same id, and takes an empty group only when it did the emptying; a connector end glued to a shape it took is let go, because the next insert may take the freed number | fixed in the build, 2026-12-24 |

@@ -66,6 +66,21 @@ function everyElement(root: Element): Element[] {
 }
 
 /**
+ * The largest shape id counted from.
+ *
+ * PowerPoint reads a shape id as a signed 32-bit number, so one past 2^31 - 1 is
+ * a file it repairs. A slide already holding an id at the ceiling would have had
+ * every inserted shape numbered past it; ignoring the ids up there leaves the
+ * ordinary small ones to count from, with a hundred thousand numbers of room.
+ */
+const MAX_COUNTED_ID = 2_147_383_647;
+
+/** Is this the `<p:cNvPr>` that states a shape's id? */
+function namesShape(el: Element): boolean {
+  return el.namespaceURI === P_NS && el.localName === "cNvPr";
+}
+
+/**
  * The highest `<p:cNvPr id>` anywhere in a shape tree.
  *
  * Read from the whole tree rather than from the top-level shapes: ids are
@@ -76,11 +91,16 @@ function everyElement(root: Element): Element[] {
 export function highestShapeId(spTree: Element): number {
   let max = 0;
   for (const el of everyElement(spTree)) {
-    if (el.namespaceURI !== P_NS || el.localName !== "cNvPr") continue;
+    if (!namesShape(el)) continue;
     const n = Number(el.getAttribute("id") ?? 0);
-    if (Number.isSafeInteger(n) && n > max) max = n;
+    if (Number.isSafeInteger(n) && n <= MAX_COUNTED_ID && n > max) max = n;
   }
   return max;
+}
+
+/** Is this the end of a connector that is glued to a shape? Its `id` is that shape's. */
+function isConnectorEnd(el: Element): boolean {
+  return el.namespaceURI === A_NS && ["stCxn", "endCxn"].includes(el.localName ?? "");
 }
 
 /**
@@ -92,17 +112,69 @@ export function highestShapeId(spTree: Element): number {
  * Every `<p:cNvPr>` in the fragment, not only the top-level ones — a group's
  * children, and the `<p:pic>` inside an embedded object's `<mc:Fallback>`,
  * carry ids of their own and collide just as loudly.
+ *
+ * **And every reference to one of those ids follows it.** A connector names the
+ * two shapes it is glued to in `<a:stCxn id>` and `<a:endCxn id>`, by the same
+ * number. Left as the library wrote them they name whatever the DESTINATION
+ * slide has under 5, 6 and 7 — the ids PowerPoint gives a slide's first shapes
+ * — so a hierarchy's lines came unglued from its boxes and glued to the user's
+ * own title, and moving either redrew the line to the wrong place. Seven of the
+ * 106 elements in each library carry such connectors, counted on 2026-12-24.
+ * A reference to a shape the element does not carry is dropped: a loose end is
+ * legal, an end glued to a stranger is the defect.
  */
 export function renumber(fragment: Document, from: number): number {
   let next = from;
+  const given = new Map<string, string>();
+  const glued: Element[] = [];
   for (const shape of topLevel(fragment)) {
     for (const el of everyElement(shape)) {
-      if (el.namespaceURI !== P_NS || el.localName !== "cNvPr") continue;
+      if (isConnectorEnd(el)) glued.push(el);
+      if (!namesShape(el)) continue;
+      const was = el.getAttribute("id");
+      // The first shape to state an id keeps it: a fallback picture repeats the
+      // id of the frame it stands in for, and the frame is what a line is on.
+      if (was && !given.has(was)) given.set(was, String(next));
       el.setAttribute("id", String(next));
       next += 1;
     }
   }
+  // After every id is known, because a line may come before the box it is on.
+  for (const end of glued) {
+    const to = given.get(end.getAttribute("id") ?? "");
+    if (to === undefined) end.parentNode?.removeChild(end);
+    else end.setAttribute("id", to);
+  }
   return next;
+}
+
+/** Every `<p:cNvPr id>` a shape and what is inside it states. */
+export function shapeIdsIn(shape: Element): string[] {
+  const out: string[] = [];
+  for (const el of everyElement(shape)) {
+    const id = namesShape(el) ? el.getAttribute("id") : null;
+    if (id) out.push(id);
+  }
+  return out;
+}
+
+/**
+ * Let go of any connector end glued to a shape that has just been taken away.
+ *
+ * PowerPoint does this itself when a user deletes a box their line is on. Done
+ * here and not left dangling, because the number is free again and the next
+ * insert starts counting from the highest id on the slide: a line the user drew
+ * to our box would come back glued to whatever was inserted after it.
+ *
+ * An id another shape still states is not gone, whichever of the two the line
+ * was on.
+ */
+export function unglue(spTree: Element, taken: Iterable<string>): void {
+  const gone = new Set(taken);
+  for (const id of shapeIdsIn(spTree)) gone.delete(id);
+  for (const el of everyElement(spTree)) {
+    if (isConnectorEnd(el) && gone.has(el.getAttribute("id") ?? "")) el.parentNode?.removeChild(el);
+  }
 }
 
 /**

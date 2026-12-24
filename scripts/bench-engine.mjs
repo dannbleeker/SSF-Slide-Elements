@@ -111,7 +111,13 @@ for (const shape of shapes) {
         markup: element.markup,
       },
       options: { target: "onto", group: true, colours: "deck" },
-      catalogue: { version: "bench", carried: library.catalogue.carried, theme: library.catalogue.theme },
+      catalogue: {
+        version: "bench",
+        carried: library.catalogue.carried,
+        theme: library.catalogue.theme,
+        width: library.catalogue.width,
+        height: library.catalogue.height,
+      },
       store: (path) => Promise.resolve(library.parts.get(path)),
     }),
   );

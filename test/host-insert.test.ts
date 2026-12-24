@@ -4,6 +4,7 @@ import {
   announcement,
   landedOn,
   mayRemove,
+  movedDuringRead,
   outcomeOf,
   stampTargets,
   indexOfSlide,
@@ -481,6 +482,26 @@ describe("outcomeOf, when the deck moved under the insert", () => {
     // every un-removed copy would lose it.
     const out = outcomeOf({ target: "onto", slide: 3, before: 8, inserted: 9 });
     expect(out.detail).toContain("delete slide 3 by hand");
+  });
+});
+
+describe("whether the deck moved while it was being read", () => {
+  it("says no for the same slides in the same places, however the host spells their ids", () => {
+    expect(movedDuringRead(["256", "257"], ["256", "257"])).toBe(false);
+    // One listing can carry the creation id and the next not (office-js#2474).
+    expect(movedDuringRead(["256#11", "257#12"], ["256", "257#12"])).toBe(false);
+  });
+
+  it("says yes for a drag, a deletion, an addition and a replacement", () => {
+    expect(movedDuringRead(["256", "257", "258"], ["257", "256", "258"])).toBe(true);
+    expect(movedDuringRead(["256", "257"], ["256"])).toBe(true);
+    expect(movedDuringRead(["256"], ["256", "257"])).toBe(true);
+    expect(movedDuringRead(["256", "257"], ["256", "300"])).toBe(true);
+  });
+
+  it("decides nothing from a listing that did not answer", () => {
+    expect(movedDuringRead(undefined, ["256"])).toBe(false);
+    expect(movedDuringRead(["256"], undefined)).toBe(false);
   });
 });
 

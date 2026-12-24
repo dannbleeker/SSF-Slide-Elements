@@ -27,21 +27,18 @@ carries PowerPoint's own rendering of its element, cut from the committed PDF
 print of the deck it came from (`template/library-*.pdf`, with the geometry in
 `*.print.json`); the landing diagram is the fallback for an element the cut
 could not reach. What is NOT built is in `docs/BACKLOG.md`, whose open section
-is in the order to pick it up: the release, which is down to the Partner Center
-submission — the owner's, and the only step that needs a Microsoft sign-in; a
-slide deleted mid-run, which no host round has yet caught — its stop message
-naming the wrong cause was fixed on 2026-09-24, so what is left of that item is
-the measurement; and the Undo's refusals, all four of which — the count, the
-already-reverted slide, and `undoAim`'s drag, deletion and duplicate — are built
-and now RUN on BOTH hosts: rounds on 2026-09-24 watched the old build delete a
-user's slide after a reorder and say “Undone.”, and watched the new one refuse
-every way on Windows and on the web, with the deck coming out identical each
-time (`docs/DESIGN.md` section 15). The web is driven through Playwright on a
-signed-in profile; the refusals cost 11–59 ms there. The creation-id
-check that closed the drag landed on 2026-09-24, on question 8's yes from both
-hosts, so what is left of THAT item is also the measurement. None of the
-three is work this repo can finish on its own: the mutation sweep was the last
-of those, and closed on 2026-09-24 when its ninth operator, `grouping`, landed
+holds the release, which is down to the Partner Center submission — the owner's,
+and the only step that needs a Microsoft sign-in — and one small question for a
+host, about an animation on an element that is then removed. The add-in was submitted on
+2026-09-24 and sent back on 2026-09-30 over the screenshots alone, which have
+been retaken and wait to be uploaded. The Undo's refusals, all four of them —
+the count, the already-reverted slide, and `undoAim`'s drag, deletion and
+duplicate — are built and have RUN on BOTH hosts: rounds on 2026-09-24 watched
+the old build delete a user's slide after a reorder and say “Undone.”, and
+watched the new one refuse every way on Windows and on the web, with the deck
+coming out identical each time (`docs/DESIGN.md` section 15). The web is driven
+through Playwright on a signed-in profile; the refusals cost 11–59 ms there. The
+mutation sweep closed the same day, when its ninth operator, `grouping`, landed
 and its three survivors were killed. Everything that section used to list as
 pending and is now settled sits under its settled section with the measurement
 that closed it, so a round is not asked for twice.
@@ -139,9 +136,12 @@ pane's count matching the deck — where the positional code had reported 59 ove
 still 40 slides, no label lost. Regression the same round: insert, the pane's
 Undo returning the deck identical to baseline by id and label, Stop at cycle 6
 of 39 leaving exactly six changed, "Used in this deck" naming those six, and a
-removal putting every slide back to where it started. **Not settled:** a slide
-DELETED mid-run, which `test/pane-wiring.test.ts` covers and no round has yet
-caught a host doing — `docs/BACKLOG.md` says why and what it found instead.
+removal putting every slide back to where it started. A slide DELETED
+mid-run was settled a day later: a deletion through COM cannot land in the one
+window the run's skip branch covers, so that branch is defensive, held by
+`test/pane-wiring.test.ts`, and what such a deletion really leaves is a stranded
+copy, which the pane now reports. `docs/BACKLOG.md` says why; do not spend
+another round on it.
 
 **A third round on 2026-09-23, against `faf101e`**, verified the transition fix
 on the host (a new slide off a slide carrying a transition and an animation came
@@ -457,8 +457,8 @@ npm run pane-shots     # needs `npx vite --port 5199 --strictPort &` first
 ## The host questions
 
 `probe/probe-snippet.ts` asks them and `docs/PROBE.md` says how each arm is
-built. Questions 1 to 7 are answered on the web and on Windows by this
-repository's own sheets, and question 8 has not been asked on any host yet; `docs/DESIGN.md` section 15 reads them, and is the place to change
+built. All eight are answered on the web and on Windows by this repository's
+own sheets; `docs/DESIGN.md` section 15 reads them, and is the place to change
 when a new sheet is filed. On Mac and iPad every answer below is BORROWED and
 must say so.
 

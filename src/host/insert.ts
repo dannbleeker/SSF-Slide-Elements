@@ -262,6 +262,25 @@ export function indexOfSlide(ids: readonly (string | undefined)[], slide: string
 }
 
 /**
+ * Whether the deck's slides changed places while its bytes were being read.
+ *
+ * Everything the pane sends back is cut from those bytes BY POSITION and then
+ * aimed at a slide of the live deck by its id, so the two have to be the same
+ * deck. A read is not an instant: `timeout.ts` records 40 seconds on a degraded
+ * web session. Drag a slide in that window and position 3 of the bytes is no
+ * longer the slide at position 3 — the copy of one slide went in, and the
+ * OTHER slide was the one deleted to make room for it. Every count agreed.
+ *
+ * Asked by listing the ids either side of the read. A listing that did not
+ * answer decides nothing: an unreadable list is not evidence of a move, and
+ * refusing on it would stop every insert on a host that is merely slow.
+ */
+export function movedDuringRead(before: readonly string[] | undefined, after: readonly string[] | undefined): boolean {
+  if (before === undefined || after === undefined) return false;
+  return before.length !== after.length || before.some((id, at) => !sameSlideId(id, after[at] ?? ""));
+}
+
+/**
  * Which slides a PART lands on, given what the host says is selected.
  *
  * `docs/DESIGN.md` section 5: "A part ignores the insert target: it always

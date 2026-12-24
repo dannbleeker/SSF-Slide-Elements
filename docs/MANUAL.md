@@ -32,7 +32,7 @@ small file that says where that page is.
 
 | Piece | What it does | State |
 | --- | --- | --- |
-| The pane | Opens from **Slide elements** on the Home tab, shows its build, checks the host | built |
+| The pane | Opens from **Slide elements** on the Home tab and checks that your PowerPoint can run it | built |
 | The library | Two curated decks of elements — boxes, flows, tables, markers, stamps — harvested into the catalogue the pane reads | built |
 | The picker | Browse the library by section, search it, see where each element lands | built |
 | The insert | Drop the chosen element onto the slide you are on, formatting intact | built |
@@ -41,19 +41,18 @@ small file that says where that page is.
 | Colours | An element takes the theme of the deck you put it in, or keeps the library's own — one setting behind the gear | built |
 | Used in this deck | Which library elements are already in the open deck, and which slides they are on | built |
 | What your slide already has | The preview card shows the shapes already on your slide, in grey, behind where the element would land | built |
-| Remove from N slides | Taking a stamp off every slide it is on, in one click, after asking | built, and run on PowerPoint for the web on 2026-09-13 |
-| Stamping several slides | Select several slides and a stamp lands on every one of them | built, not yet run on a real PowerPoint |
+| Remove from N slides | Taking a stamp off every slide it is on, in one click, after asking | built, and run on PowerPoint for the web on 2026-09-13 and on Windows on 2026-09-23 |
+| Stamping several slides | Select several slides and a stamp lands on every one of them | built, and run on PowerPoint for the web on 2026-09-13 and on Windows on 2026-09-23 and 2026-09-24 |
 | Jumping to a slide | Clicking a slide number in **Used in this deck** to go to that slide | built, and run on the web on 2026-09-13; PowerPoint's answer is checked on every click |
 | Installing from AppSource | Finding the add-in under Insert → Add-ins instead of sideloading a manifest | planned |
 
 ## The pane
 
-Open it from the ribbon: **Script Lab** is not it — look for **Slide elements**.
-The pane shows which build you are running, seven characters in the header on
-the right, and then one of three screens.
+Open it from the ribbon: the **Slide elements** button on the **Home** tab.
+The pane shows one of three screens.
 
 **Loading the library.** The catalogue is fetched from the add-in's own site.
-It is about 190 KB and takes a moment; an element's own markup and pictures are
+It is about 170 KB and takes a moment; an element's own markup and pictures are
 fetched only when you insert it.
 
 **Slide elements**, once it has arrived. Top to bottom:
@@ -105,11 +104,10 @@ fetched only when you insert it.
 - **stamping several slides at once.** Select more than one slide in the slide
   strip, then click a stamp or a marker: it lands on every slide you selected,
   one at a time, and the footer says which slide it is on and how far through it
-  is. If a step cannot be confirmed the run stops there and the footer says how
-  far it got, so you always know what the deck holds. The pane cannot undo this
-  one — PowerPoint's own `Ctrl+Z` can — and it says so when it finishes.
-  If a step cannot be confirmed the run stops and tells you which of two
-  things happened: the deck is as it was, or it has a slide too many because
+  is. The pane cannot undo this one — PowerPoint's own `Ctrl+Z` can — and it says
+  so when it finishes.
+  If a step cannot be confirmed the run stops there, and the footer says how far
+  it got and which of two things happened: the deck is as it was, or it has a slide too many because
   a copy went in and the original could not be taken away — and in that case
   do not simply try again, because another attempt adds another copy. On a
   PowerPoint that cannot tell the add-in which, it says so rather than
@@ -196,7 +194,7 @@ If your PowerPoint is below the floor (see
 [which PowerPoint](#why-the-version-it-needs-is-checked-when-the-pane-opens)) the pane
 says so instead, and draws no button at all.
 
-If the pane shows its header and nothing else, PowerPoint could not fetch
+If the pane says it could not load Office.js, PowerPoint could not fetch
 Microsoft's `office.js` library — see
 [When something goes wrong](#when-something-goes-wrong).
 
@@ -374,8 +372,7 @@ itself, which is hosted at
 onto your machine.
 
 Download **`manifest-prod.xml`** from the
-[latest release](https://github.com/dannbleeker/SSF-Slide-Elements/releases/latest)
-once there is one, or take
+[latest release](https://github.com/dannbleeker/SSF-Slide-Elements/releases/latest), or take
 [the file on `main`](https://github.com/dannbleeker/SSF-Slide-Elements/raw/main/manifest-prod.xml),
 which is the same pointer. Both name the same hosted page, so the pane you get
 is the same either way — the manifest is only a pointer, and it is the pointer
@@ -423,17 +420,18 @@ there.
 
 ## When something goes wrong
 
-- **The pane shows its header and nothing else, or a sentence naming
-  `appsforoffice.microsoft.com`.** PowerPoint could not fetch Microsoft's
+- **The pane says it could not load Office.js, or shows its header and
+  nothing else.** PowerPoint could not fetch Microsoft's
   `office.js` library, which every add-in needs. That is a network or proxy
-  rule on your side rather than a fault in the add-in; check that address is
-  reachable, then close and reopen the pane.
+  rule on your side rather than a fault in the add-in; check that
+  `appsforoffice.microsoft.com` is reachable, then close and reopen the pane.
 - **The pane says your PowerPoint does not have PowerPointApi 1.2.** There is
   no way around that one short of a newer PowerPoint: a current Microsoft 365,
   PowerPoint 2021, or PowerPoint on the web. The message on screen names them
   too.
-- **Anything else:** note the build code in the pane's header and write to
-  [support](https://ssf-slide-elements.struktureretsundfornuft.dk/support.html).
+- **Anything else:** press the ⚙ and then **Report a problem**. It opens the
+  [support page](https://ssf-slide-elements.struktureretsundfornuft.dk/support.html)
+  with the build you are running already filled in.
 
 ## Limits
 

@@ -24,6 +24,7 @@ import {
   announcement,
   landedOn,
   mayRemove,
+  movedDuringRead,
   outcomeOf,
   stampTargets,
   indexOfSlide,
@@ -68,6 +69,7 @@ import { elementOf, openAtFirst } from "./search.js";
 import {
   EMPTY,
   RECENT_DEPTH,
+  STEP_TITLE,
   arrowTo,
   escapeCloses,
   moveableAfter,
@@ -85,7 +87,9 @@ import {
   toggle,
   wrapsSelection,
   type Library,
+  type Outcome,
   type PaneState,
+  type Settings,
 } from "./steps.js";
 import { holds, renumbered, withInsert, withoutInsert } from "./used.js";
 
@@ -350,7 +354,52 @@ let focusAfterDraw: string | undefined;
  */
 let deferredFocus: string | undefined;
 
+/**
+ * Whether the mouse button is down, and whether a redraw is waiting for it.
+ *
+ * `render` replaces the pane's whole body, and a browser only fires a click when
+ * the press and the release land on the same element. Pressing a tile focuses
+ * it, focusing it chooses it, and choosing it redraws — so the button under the
+ * pointer was gone before it was let go, and the FIRST click on every tile
+ * inserted nothing. Measured in Chromium on 2026-12-24 with a real mouse: press,
+ * focus, release, and no click; the second click worked, because a tile already
+ * chosen does not redraw. The hover preview and a slide change could take a
+ * click the same way. A script's own `.click()` never presses anything, which
+ * is why neither the suite nor a round driven that way saw it.
+ *
+ * So nothing is redrawn while a button is held. The state still changes at
+ * once; only the drawing waits, for as long as a press lasts.
+ */
+let pressed = false;
+let drawWaiting = false;
+
+function onMouseDown(event: MouseEvent): void {
+  // The main button only: a right-click has no click to lose, and its menu
+  // opens during the press on some platforms.
+  if (event.button === 0) pressed = true;
+}
+
+function release(): void {
+  if (!pressed) return;
+  pressed = false;
+  // After the click, which the browser dispatches in the same task as the
+  // release. Drawing here would put back the very defect this exists for.
+  setTimeout(() => {
+    if (drawWaiting && !pressed) draw();
+  }, 0);
+}
+
+/** A release this page never heard: a drag that ended elsewhere, or a lost window. */
+function onMouseMove(event: MouseEvent): void {
+  if (event.buttons === 0) release();
+}
+
 function draw(): void {
+  if (pressed) {
+    drawWaiting = true;
+    return;
+  }
+  drawWaiting = false;
   const active = document.activeElement;
   const wasSearch = active instanceof HTMLInputElement && active.dataset["action"] === "search";
   const caret = wasSearch ? active.selectionStart : null;
@@ -466,7 +515,8 @@ function read(key: string): Partial<PaneState> {
   try {
     const raw = window.localStorage.getItem(key);
     if (!raw) return {};
-    return JSON.parse(raw) as Partial<PaneState>;
+    // `null` is valid JSON, and a bucket holding it threw on the first field read.
+    return (JSON.parse(raw) ?? {}) as Partial<PaneState>;
   } catch {
     return {};
   }
@@ -593,12 +643,15 @@ async function heldBy(pkg: Pkg, size: { width: number; height: number }): Promis
 
 async function load(): Promise<void> {
   set({ problem: undefined, library: undefined });
+  // Also what makes a second failure audible: a live region is read on change,
+  // and "Try again" failing the same way would leave the same words in it.
+  announce(STEP_TITLE.loading);
   try {
     index = await loadIndex();
   } catch (e) {
-    set({
-      problem: `The library did not load: ${readable(e)}. That is usually the network rather than a fault in the add-in.`,
-    });
+    const problem = `The library did not load: ${readable(e)}. That is usually the network rather than a fault in the add-in.`;
+    set({ problem });
+    announce(problem);
     return;
   }
   // The index first, so tiles are on screen while the deck is being measured.
@@ -617,6 +670,7 @@ async function load(): Promise<void> {
   newDeck = false;
   store = new Store(provisional.size);
 
+  const started = deckEdits;
   const shape = await deckShape();
   if (!shape || !index) {
     // The deck read failing is not a reason to stop following the SELECTION.
@@ -646,7 +700,11 @@ async function load(): Promise<void> {
   set({
     slide: current == null ? undefined : current.index + 1,
     deck: { width: shape.width, height: shape.height },
-    ...(shape.slide !== undefined && shape.boxes ? { onSlide: { slide: shape.slide, boxes: shape.boxes } } : {}),
+    // Not over an insert made while this was reading: the tiles are clickable
+    // the whole time, and the boxes read are the slide as it was before it.
+    ...(deckEdits === started && shape.slide !== undefined && shape.boxes
+      ? { onSlide: { slide: shape.slide, boxes: shape.boxes } }
+      : {}),
   });
   void follow();
 }
@@ -721,6 +779,31 @@ async function jumpTo(slide: number): Promise<void> {
 // Inserting.
 // ---------------------------------------------------------------------------
 
+/** How every sentence about a deck reordered mid-read begins. */
+const SHUFFLED = "the deck's slides changed places while it was being read, so";
+
+/**
+ * The deck's bytes, and whether its slides kept their places while they came.
+ *
+ * For the paths that WRITE: they cut a slide out of the bytes by position and
+ * put it in for a slide of the live deck. `movedDuringRead` has what it cost
+ * when those were two different slides.
+ *
+ * `order` is the slides as the bytes hold them, for the callers to hold what
+ * they ask the host NEXT against: which slide is selected is asked after the
+ * read, and a drag landing between the two is the same mismatch, later.
+ */
+async function readDeckInOrder(): Promise<{
+  deck: Awaited<ReturnType<typeof readDeck>>;
+  moved: boolean;
+  order: string[] | undefined;
+}> {
+  const before = await slideIds();
+  const deck = await readDeck();
+  const order = await slideIds();
+  return { deck, moved: movedDuringRead(before, order), order };
+}
+
 /**
  * Insert an element, optionally onto the target the gear is NOT set to.
  *
@@ -769,6 +852,10 @@ async function insert(id: string, once?: "onto" | "new"): Promise<void> {
   // nothing, the removal was skipped because the target was not "onto", and
   // the footer reported plain success over it.
   const target = element.kind === "part" ? "onto" : (once ?? state.settings.target);
+  // The options as they stood at the click. The gear stays live while an insert
+  // runs, and a run over many slides changed how it grouped or coloured the
+  // element halfway through when one was pressed.
+  const settings = state.settings;
 
   // `noQuestion`: an insert rewrites `state.recent` through `remember`, which
   // DROPS the oldest id once the list is six long — so a question open on that
@@ -792,7 +879,8 @@ async function insert(id: string, once?: "onto" | "new"): Promise<void> {
   let asked = false;
   try {
     const markup = await parts.markup(element);
-    const deck = await readDeck();
+    const { deck, moved: shuffled, order } = await readDeckInOrder();
+    if (shuffled) throw new Error(`${SHUFFLED} nothing was inserted. Try again.`);
     // Section 5's several-slide stamp. Read only for a PART, because that is
     // the only kind the record gives it to, and only after the two expensive
     // fetches above so an ordinary one-slide insert pays nothing extra for a
@@ -800,11 +888,15 @@ async function insert(id: string, once?: "onto" | "new"): Promise<void> {
     // anything under two slides, which is what hands the ordinary path back.
     const many = element.kind === "part" ? stampTargets(await selectedSlides()) : [];
     if (many.length > 1) {
-      await stampEvery(element, { markup, deck: deck.base64, library, index, parts }, many);
+      await stampEvery(element, { markup, deck: deck.base64, order, library, index, parts, settings }, many);
       return;
     }
     const current = await currentSlide();
     const at = current?.index ?? 0;
+    // The slide is cut out of the bytes at `at`, so it has to be at `at` THERE.
+    if (current && order && indexOfSlide(order, current.id) !== at) {
+      throw new Error(`${SHUFFLED} nothing was inserted. Try again.`);
+    }
     const before = await slideCount();
     const selection = element.landing === "cursor" ? await selectedShape() : undefined;
 
@@ -820,7 +912,7 @@ async function insert(id: string, once?: "onto" | "new"): Promise<void> {
         ...(wrapsSelection(element) ? { wraps: true } : {}),
         markup: { xml: markup.xml, rels: markup.rels },
       },
-      options: { ...state.settings, target },
+      options: { ...settings, target },
       catalogue: {
         version: library.version,
         carried: carriedTypes(index, library.size),
@@ -838,18 +930,15 @@ async function insert(id: string, once?: "onto" | "new"): Promise<void> {
 
     const targetId = current?.id;
     if (targetId === undefined) {
+      const detail =
+        "PowerPoint would not say which slide you are on, so nothing was inserted. Click a slide and try again.";
       set({
         busy: false,
         busyWith: undefined,
         notice: undefined,
-        outcome: {
-          ok: false,
-          byHand: false,
-          name: element.name,
-          detail:
-            "PowerPoint would not say which slide you are on, so nothing was inserted. Click a slide and try again.",
-        },
+        outcome: { ok: false, byHand: false, name: element.name, detail },
       });
+      announce(detail);
       return;
     }
 
@@ -1396,27 +1485,36 @@ async function readUsed(): Promise<void> {
 }
 
 /**
- * Take an element off every slide it is on (`docs/DESIGN.md` sections 4 and 6).
+ * Did OUR delete land? Asked of the ids, because the count cannot say.
  *
- * The same insert-then-remove cycle as an insert, once per slide, because that
- * is the only sequence this family has measured: hand PowerPoint a package
- * holding the rebuilt slide, prove the deck grew, then take the original away
- * and prove it shrank back. Nothing is deleted through the shape collection.
+ * Every cycle confirms itself by counting slides, and a count that disagrees
+ * cannot say WHY. Three realities produce one disagreement after the delete:
  *
- * **Every cycle is confirmed by the deck's own size before the next one
- * starts, and the first refusal stops the run.** A loop that pressed on after a
- * step it could not verify would be a loop editing a deck whose shape it has
- * already misread — and the user is told how far it got rather than left to
- * count slides.
+ *   our delete did not land            the deck is one bigger than it should be
+ *   it landed, and the user deleted    the deck is one smaller
+ *   it landed, and the user added      the deck is one bigger
  *
- * One deck read for the whole run. Each package is built from the bytes read at
- * the start, which is sound because a cycle only rewrites the slide it targets
- * and leaves every other slide's bytes as they were.
+ * The pane used to read all three as the first and stop with "the deck has a
+ * slide too many: the copy was made but the original could not be taken away".
+ * Measured against a real PowerPoint on 2026-09-23: a slide deleted by hand
+ * during a cycle's confirmation produced exactly that sentence over a deck with
+ * no extra slide in it. The pane was wrong about the cause, and the sentence
+ * sends the user looking for something that is not there.
  *
- * NOT MEASURED: no round has run this against a real PowerPoint. The mechanism
- * is the insert's, which has been measured on the web and on Windows, but a
- * sequence of them has not. `docs/DESIGN.md` section 15 says so.
+ * The id settles it. The slide this cycle replaced is gone from the deck, or it
+ * is not, and nothing else about the deck can change that answer.
+ *
+ * Asked ONLY when the count has already disagreed, so the ordinary cycle pays
+ * nothing for it. `undefined` from the host — a read that did not answer — is
+ * NOT taken as "it landed": the safe reading of silence is the one that stops
+ * and tells the user to look.
  */
+async function deleteLanded(slide: string): Promise<boolean> {
+  const ids = await slideIds();
+  if (ids === undefined) return false;
+  return indexOfSlide(ids, slide) === undefined;
+}
+
 /**
  * A stamp onto every selected slide (`docs/DESIGN.md` section 5).
  *
@@ -1452,40 +1550,17 @@ async function readUsed(): Promise<void> {
  * gone. PowerPoint's own Ctrl+Z does revert an insert — question 5, measured on
  * the web and on Windows — which is the route that does exist.
  */
-/**
- * Did OUR delete land? Asked of the ids, because the count cannot say.
- *
- * Every cycle confirms itself by counting slides, and a count that disagrees
- * cannot say WHY. Three realities produce one disagreement after the delete:
- *
- *   our delete did not land            the deck is one bigger than it should be
- *   it landed, and the user deleted    the deck is one smaller
- *   it landed, and the user added      the deck is one bigger
- *
- * The pane used to read all three as the first and stop with "the deck has a
- * slide too many: the copy was made but the original could not be taken away".
- * Measured against a real PowerPoint on 2026-09-23: a slide deleted by hand
- * during a cycle's confirmation produced exactly that sentence over a deck with
- * no extra slide in it. The pane was wrong about the cause, and the sentence
- * sends the user looking for something that is not there.
- *
- * The id settles it. The slide this cycle replaced is gone from the deck, or it
- * is not, and nothing else about the deck can change that answer.
- *
- * Asked ONLY when the count has already disagreed, so the ordinary cycle pays
- * nothing for it. `undefined` from the host — a read that did not answer — is
- * NOT taken as "it landed": the safe reading of silence is the one that stops
- * and tells the user to look.
- */
-async function deleteLanded(slide: string): Promise<boolean> {
-  const ids = await slideIds();
-  if (ids === undefined) return false;
-  return indexOfSlide(ids, slide) === undefined;
-}
-
 async function stampEvery(
   element: LibraryElement,
-  from: { markup: Markup; deck: string; library: Library; index: Index; parts: Store },
+  from: {
+    markup: Markup;
+    deck: string;
+    order: string[] | undefined;
+    library: Library;
+    index: Index;
+    parts: Store;
+    settings: Settings;
+  },
   many: number[],
 ): Promise<void> {
   let done = 0;
@@ -1508,6 +1583,8 @@ async function stampEvery(
    * substitute for one.
    */
   const ids = await slideIds();
+  // Raised before anything is written, and `insert` words it as nothing done.
+  if (movedDuringRead(from.order, ids)) throw new Error(`${SHUFFLED} nothing was inserted. Try again.`);
   const targets = many
     .map((at) => ({ at, id: ids?.[at] }))
     .filter((t): t is { at: number; id: string } => t.id !== undefined);
@@ -1569,7 +1646,7 @@ async function stampEvery(
         },
         // A part ignores the insert target, and with several slides selected
         // there is no "the slide you are on" to ignore it in favour of.
-        options: { ...state.settings, target: "onto" },
+        options: { ...from.settings, target: "onto" },
         catalogue: {
           version: from.library.version,
           carried: carriedTypes(from.index, from.library.size),
@@ -1579,6 +1656,10 @@ async function stampEvery(
         },
         store: (path) => from.parts.part(path),
       });
+      // Unknown until this cycle is seen through. Every way out below that KNOWS
+      // says so; a read that raises instead lands in the catch, and "the rest
+      // are as they were" was then said over a deck that may hold a copy.
+      stranded = "unknown";
       await insertPackage(report.base64, targetId);
       if ((await countReaching(before + 1)) !== before + 1) {
         // The insert did not confirm, and that ONE fact covers two decks that
@@ -1622,6 +1703,7 @@ async function stampEvery(
         break;
       }
       done += 1;
+      stranded = "no";
     }
   } catch {
     // `done` is the number of cycles seen through to the end, and the outcome
@@ -1653,6 +1735,27 @@ async function stampEvery(
   followSelection();
 }
 
+/**
+ * Take an element off every slide it is on (`docs/DESIGN.md` sections 4 and 6).
+ *
+ * The same insert-then-remove cycle as an insert, once per slide, because that
+ * is the only sequence this family has measured: hand PowerPoint a package
+ * holding the rebuilt slide, prove the deck grew, then take the original away
+ * and prove it shrank back. Nothing is deleted through the shape collection.
+ *
+ * **Every cycle is confirmed by the deck's own size before the next one
+ * starts, and the first refusal stops the run.** A loop that pressed on after a
+ * step it could not verify would be a loop editing a deck whose shape it has
+ * already misread — and the user is told how far it got rather than left to
+ * count slides.
+ *
+ * One deck read for the whole run. Each package is built from the bytes read at
+ * the start, which is sound because a cycle only rewrites the slide it targets
+ * and leaves every other slide's bytes as they were.
+ *
+ * Run on the web on 2026-09-13, over three slides, and on Windows on 2026-09-23,
+ * over 39 with one dragged mid-run. `docs/DESIGN.md` section 15 has both.
+ */
 async function removeEverywhere(id: string): Promise<void> {
   const plan = state.removing;
   const element = elementOf(state.library, id);
@@ -1671,8 +1774,13 @@ async function removeEverywhere(id: string): Promise<void> {
   /** Whether the user pressed Stop, which is not a failure and must not read as one. */
   let stopped = false;
   let wanted = plan.slides;
+  let shuffled = false;
   try {
-    const deck = await readDeck();
+    const { deck, moved, order } = await readDeckInOrder();
+    if (moved) {
+      shuffled = true;
+      throw new Error(SHUFFLED);
+    }
     // Which slides carry it, asked of the bytes THIS run is working from rather
     // than of the list the question was asked about. Between the two the user
     // may have added a slide, deleted one, or moved them: the list is 1-based
@@ -1683,9 +1791,14 @@ async function removeEverywhere(id: string): Promise<void> {
     // The same id-first shape the stamp uses, and this is the half where it
     // matters most: these cycles take content OUT of a deck. The positions come
     // from the bytes this run reads, the ids from the live deck at the same
-    // moment, and everything aimed at the live deck from here on is aimed by
-    // id. A slide the host will not name is dropped rather than walked past.
+    // moment — `readDeckInOrder` is what holds the two together — and everything
+    // aimed at the live deck from here on is aimed by id. A slide the host will
+    // not name is dropped rather than walked past.
     const liveIds = await slideIds();
+    if (movedDuringRead(order, liveIds)) {
+      shuffled = true;
+      throw new Error(SHUFFLED);
+    }
     const plannedIds = wanted.map((slide) => liveIds?.[slide - 1]);
     for (const [cycle, slide] of wanted.entries()) {
       // BETWEEN cycles, as the stamp does: stopping inside one leaves the deck
@@ -1721,6 +1834,10 @@ async function removeEverywhere(id: string): Promise<void> {
       // zero, and the user told "The rest are as they were" over a deck now
       // one slide longer with the element on both. A raise that really did
       // nothing still stops the run, because the count then does not move.
+      // Unknown until this cycle is seen through. Every way out below that KNOWS
+      // says so; a read that raises instead lands in the catch, and "the rest
+      // are as they were" was then said over a deck that may hold a copy.
+      stranded = "unknown";
       await insertPackage(report.base64, targetId);
       if ((await countReaching(before + 1)) !== before + 1) {
         // The insert did not confirm, and that ONE fact covers two decks that
@@ -1777,13 +1894,21 @@ async function removeEverywhere(id: string): Promise<void> {
         break;
       }
       done += 1;
+      stranded = "no";
     }
   } catch {
     // Whatever went wrong, `done` is the number of slides that were seen
     // through to the end, and the outcome below reports it.
   }
 
-  const outcome = removalOutcome(element.name, done, wanted.length, stranded, stopped);
+  const outcome: Outcome = shuffled
+    ? {
+        ok: false,
+        byHand: false,
+        name: element.name,
+        detail: `The removal did not start: ${SHUFFLED} nothing was removed. Try again.`,
+      }
+    : removalOutcome(element.name, done, wanted.length, stranded, stopped);
   stopRequested = false;
   // The armed Undo goes with it, whether or not a single slide was changed.
   //
@@ -1816,6 +1941,9 @@ async function removeEverywhere(id: string): Promise<void> {
   delete state.notice;
   draw();
   announce(outcome.detail);
+  // As the insert and the stamp do: the selection was not followed while the
+  // pane was busy, so the line under the header still named the slide before.
+  followSelection();
 }
 
 /**
@@ -2108,7 +2236,10 @@ function onClick(event: MouseEvent): void {
     // A "Did you mean" suggestion is a name the library really has, so putting
     // it in the search box is a search that will find something.
     case "guess":
-      if (value) set({ query: value, previewing: undefined });
+      if (value) {
+        set({ query: value, previewing: undefined, ...noQuestion });
+        keep();
+      }
       break;
     default:
       break;
@@ -2153,8 +2284,13 @@ function onInput(event: Event): void {
  * focus.
  */
 function onKey(event: KeyboardEvent): void {
+  // A key is not the finger lifting. Where a long press ends in a `contextmenu`
+  // and no click, the click it was waiting for would be the one Enter raises.
+  pressOpened = false;
   const inSearch = event.target instanceof HTMLInputElement;
-  if (event.key === "/" && !inSearch) {
+  // Not with Ctrl, Cmd or Alt held: those are PowerPoint's and the browser's.
+  // Shift is let through, because it is how a Danish keyboard types a slash.
+  if (event.key === "/" && !inSearch && !event.ctrlKey && !event.metaKey && !event.altKey) {
     const search = root().querySelector<HTMLInputElement>('[data-action="search"]');
     if (search) {
       event.preventDefault();
@@ -2372,6 +2508,11 @@ void Office.onReady(() => {
   // PowerPointApi 1.5, and `src/host/jump.ts` says why it may be made at all.
   state = { ...state, ...remembered(), canJump: hostSupports("1.5") };
   document.addEventListener("click", onClick);
+  // On the way DOWN, so the flag is up before the press moves the focus.
+  document.addEventListener("mousedown", onMouseDown, true);
+  document.addEventListener("mouseup", release, true);
+  document.addEventListener("mousemove", onMouseMove, { passive: true });
+  document.addEventListener("dragend", release, true);
   document.addEventListener("contextmenu", onContextMenu);
   // Long-press for touch, and every way a press can end without becoming one.
   document.addEventListener("pointerdown", onPointerDown);
@@ -2382,6 +2523,7 @@ void Office.onReady(() => {
   // On `window`, because the pane scrolls the document rather than a box of its
   // own: nothing in `taskpane.css` sets `overflow` on a container.
   window.addEventListener("scroll", onScroll, { passive: true });
+  window.addEventListener("blur", release);
   document.addEventListener("keydown", onKey);
   document.addEventListener("focusin", onFocus);
   document.addEventListener("mouseover", onOver);
