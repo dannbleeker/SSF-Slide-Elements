@@ -62,8 +62,8 @@ and this project uses [semantic versioning](https://semver.org/spec/v2.0.0.html)
 
 - **Moving a slide while the add-in is reading the deck can no longer cost you
   a slide.** Reading a big deck can take a while, and a slide dragged during
-  those seconds could be replaced by a copy of a different one. The add-in now
-  notices, changes nothing, and asks you to try again.
+  those seconds, or just after, could be replaced by a copy of a different one.
+  The add-in now notices, changes nothing, and asks you to try again.
 
 - **Inserting onto a slide that several people have edited together** no longer
   risks a file PowerPoint wants to repair. Such a slide can carry a hidden list

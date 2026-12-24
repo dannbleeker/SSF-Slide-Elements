@@ -90,6 +90,8 @@ vi.mock("../src/office/powerpoint.js", () => ({
     during?.();
     if (deckBase64 === undefined) return Promise.reject(new Error("no deck in a test runner"));
     const answer = { base64: deckBase64, bytes: 1, ms: 1 };
+    host.onNextListing = host.afterRead;
+    host.afterRead = undefined;
     return hold ? hold.then(() => answer) : Promise.resolve(answer);
   },
   currentSlide: () => Promise.resolve(host.current),
@@ -120,7 +122,14 @@ vi.mock("../src/office/powerpoint.js", () => ({
   // not answer is its own case for the undo's creation-id check, and turning
   // `namesSlides` off would also stop `slideIdAt`, which the undo needs to aim
   // the restored original — so the case would fail somewhere else first.
-  slideIds: () => Promise.resolve(host.namesSlides && host.listsIds ? [...deckIds()] : undefined),
+  slideIds: () => {
+    const listed = host.namesSlides && host.listsIds ? [...deckIds()] : undefined;
+    // AFTER this answer is taken: the drag the listing just missed.
+    const then = host.onNextListing;
+    host.onNextListing = undefined;
+    then?.();
+    return Promise.resolve(listed);
+  },
   onSlideChange: () => {
     host.followed += 1;
     return Promise.resolve(false);
@@ -161,6 +170,11 @@ vi.mock("../src/office/powerpoint.js", () => ({
       const ids = [...deckIds()];
       if (at < ids.length) ids[at] = `r${host.removed.length}`;
       host.ids = ids;
+      // And the user, who was on the deleted slide, is on the one that took its
+      // place. A selection naming a slide the listing has not got is a deck no
+      // host can produce either.
+      const next = ids[at];
+      if (host.current?.index === at && next !== undefined) host.current = { index: at, id: next };
     }
     return Promise.resolve(host.refuseRemoval ? "the host refused" : undefined);
   },
@@ -390,6 +404,9 @@ const host = {
   holdRead: undefined as Promise<void> | undefined,
   /** Run while the next deck read is in flight, once: the user dragging a slide under it. */
   duringRead: undefined as (() => void) | undefined,
+  /** Run once, just after the listing that follows the next deck read: a drag that comes later still. */
+  afterRead: undefined as (() => void) | undefined,
+  onNextListing: undefined as (() => void) | undefined,
   /** Set to hold the splice open just before it fetches a carried part. */
   spliceHold: undefined as Promise<void> | undefined,
   /** Every position the pane asked the host to delete, in order. */
@@ -747,6 +764,8 @@ afterEach(async () => {
   host.url = undefined;
   host.holdRead = undefined;
   host.duringRead = undefined;
+  host.afterRead = undefined;
+  host.onNextListing = undefined;
   host.spliceHold = undefined;
   host.followed = 0;
   host.selectedSlides = undefined;
@@ -1435,6 +1454,34 @@ describe("a deck reordered while its bytes were being read", () => {
     expect(host.removed).toEqual([]);
     const said = pane.querySelector(".outcome")?.textContent ?? "";
     expect(said).toContain("changed places while it was being read, so nothing was inserted. Try again.");
+  });
+
+  it("refuses the insert when the slide is dragged just AFTER the read", async () => {
+    // Every listing of the read agrees with every other. What has moved is the
+    // slide the user is on, which is asked for next: its position now names a
+    // different slide in the bytes.
+    const { pane, tile } = await ready("one-box");
+    host.afterRead = () => {
+      moveSlide(4, 0);
+      host.current = { index: 1, id: "256" };
+    };
+    tile.click();
+    await waitFor("the insert to answer", () => pane.querySelector(".outcome"));
+    await idle(pane);
+    expect(host.cycles, "another slide's copy went in for the user's").toBe(0);
+    expect(host.removed).toEqual([]);
+    expect(pane.querySelector(".outcome")?.textContent).toContain("so nothing was inserted. Try again.");
+  });
+
+  it("refuses a run over several slides in the same window", async () => {
+    const { pane, tile } = await ready("markeringer-1");
+    host.selectedSlides = [1, 3];
+    host.afterRead = () => moveSlide(4, 0);
+    tile.click();
+    await waitFor("the run to answer", () => pane.querySelector(".outcome"));
+    await idle(pane);
+    expect(host.cycles, "a run began on a deck it was not planned from").toBe(0);
+    expect(pane.querySelector(".outcome")?.textContent).toContain("so nothing was inserted. Try again.");
   });
 
   it("goes ahead when the host will not list its slides, which is not evidence of a move", async () => {
@@ -3178,6 +3225,15 @@ describe("removing a part from every slide it is on", () => {
     expect(host.removed).toEqual([]);
     expect(outcome).toContain("The removal did not start");
     expect(outcome).toContain("nothing was removed. Try again.");
+  });
+
+  it("removes nothing from a deck reordered just after it was read", async () => {
+    const pane = await askedToRemove();
+    host.afterRead = () => moveSlide(2, 0);
+    (pane.querySelector('[data-action="remove-go"]') as HTMLElement).click();
+    const outcome = await ran(pane);
+    expect(host.cycles).toBe(0);
+    expect(outcome).toContain("The removal did not start");
   });
 
   it("does not cry stranded when the count disagrees but its delete LANDED", async () => {

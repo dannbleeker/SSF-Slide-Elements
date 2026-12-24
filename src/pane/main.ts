@@ -788,11 +788,20 @@ const SHUFFLED = "the deck's slides changed places while it was being read, so";
  * For the paths that WRITE: they cut a slide out of the bytes by position and
  * put it in for a slide of the live deck. `movedDuringRead` has what it cost
  * when those were two different slides.
+ *
+ * `order` is the slides as the bytes hold them, for the callers to hold what
+ * they ask the host NEXT against: which slide is selected is asked after the
+ * read, and a drag landing between the two is the same mismatch, later.
  */
-async function readDeckInOrder(): Promise<{ deck: Awaited<ReturnType<typeof readDeck>>; moved: boolean }> {
+async function readDeckInOrder(): Promise<{
+  deck: Awaited<ReturnType<typeof readDeck>>;
+  moved: boolean;
+  order: string[] | undefined;
+}> {
   const before = await slideIds();
   const deck = await readDeck();
-  return { deck, moved: movedDuringRead(before, await slideIds()) };
+  const order = await slideIds();
+  return { deck, moved: movedDuringRead(before, order), order };
 }
 
 /**
@@ -870,7 +879,7 @@ async function insert(id: string, once?: "onto" | "new"): Promise<void> {
   let asked = false;
   try {
     const markup = await parts.markup(element);
-    const { deck, moved: shuffled } = await readDeckInOrder();
+    const { deck, moved: shuffled, order } = await readDeckInOrder();
     if (shuffled) throw new Error(`${SHUFFLED} nothing was inserted. Try again.`);
     // Section 5's several-slide stamp. Read only for a PART, because that is
     // the only kind the record gives it to, and only after the two expensive
@@ -879,11 +888,15 @@ async function insert(id: string, once?: "onto" | "new"): Promise<void> {
     // anything under two slides, which is what hands the ordinary path back.
     const many = element.kind === "part" ? stampTargets(await selectedSlides()) : [];
     if (many.length > 1) {
-      await stampEvery(element, { markup, deck: deck.base64, library, index, parts, settings }, many);
+      await stampEvery(element, { markup, deck: deck.base64, order, library, index, parts, settings }, many);
       return;
     }
     const current = await currentSlide();
     const at = current?.index ?? 0;
+    // The slide is cut out of the bytes at `at`, so it has to be at `at` THERE.
+    if (current && order && indexOfSlide(order, current.id) !== at) {
+      throw new Error(`${SHUFFLED} nothing was inserted. Try again.`);
+    }
     const before = await slideCount();
     const selection = element.landing === "cursor" ? await selectedShape() : undefined;
 
@@ -1539,7 +1552,15 @@ async function deleteLanded(slide: string): Promise<boolean> {
  */
 async function stampEvery(
   element: LibraryElement,
-  from: { markup: Markup; deck: string; library: Library; index: Index; parts: Store; settings: Settings },
+  from: {
+    markup: Markup;
+    deck: string;
+    order: string[] | undefined;
+    library: Library;
+    index: Index;
+    parts: Store;
+    settings: Settings;
+  },
   many: number[],
 ): Promise<void> {
   let done = 0;
@@ -1562,6 +1583,8 @@ async function stampEvery(
    * substitute for one.
    */
   const ids = await slideIds();
+  // Raised before anything is written, and `insert` words it as nothing done.
+  if (movedDuringRead(from.order, ids)) throw new Error(`${SHUFFLED} nothing was inserted. Try again.`);
   const targets = many
     .map((at) => ({ at, id: ids?.[at] }))
     .filter((t): t is { at: number; id: string } => t.id !== undefined);
@@ -1753,7 +1776,7 @@ async function removeEverywhere(id: string): Promise<void> {
   let wanted = plan.slides;
   let shuffled = false;
   try {
-    const { deck, moved } = await readDeckInOrder();
+    const { deck, moved, order } = await readDeckInOrder();
     if (moved) {
       shuffled = true;
       throw new Error(SHUFFLED);
@@ -1772,6 +1795,10 @@ async function removeEverywhere(id: string): Promise<void> {
     // aimed at the live deck from here on is aimed by id. A slide the host will
     // not name is dropped rather than walked past.
     const liveIds = await slideIds();
+    if (movedDuringRead(order, liveIds)) {
+      shuffled = true;
+      throw new Error(SHUFFLED);
+    }
     const plannedIds = wanted.map((slide) => liveIds?.[slide - 1]);
     for (const [cycle, slide] of wanted.entries()) {
       // BETWEEN cycles, as the stamp does: stopping inside one leaves the deck
