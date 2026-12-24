@@ -125,8 +125,7 @@ on the owner's Windows box, which is where this gets run.
 
 The add-in is served from `ssf-slide-elements.struktureretsundfornuft.dk`.
 Sideload `manifest-prod.xml` — from the
-[latest release](https://github.com/dannbleeker/SSF-Slide-Elements/releases/latest)
-once there is one, or
+[latest release](https://github.com/dannbleeker/SSF-Slide-Elements/releases/latest), or
 [the file on `main`](https://github.com/dannbleeker/SSF-Slide-Elements/raw/main/manifest-prod.xml),
 which is the same pointer. `manifest.xml` points at `localhost:3002` for
 development. [The manual](docs/MANUAL.md#installing-it) has the steps for each

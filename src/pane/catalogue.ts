@@ -21,6 +21,7 @@
  * once however many elements name it.
  */
 import type { Catalogue, Element, Markup } from "../core/catalogue/types.js";
+import { BUDGET, withTimeout } from "../host/timeout.js";
 import type { Library } from "./steps.js";
 
 /**
@@ -91,16 +92,32 @@ function missing(e: unknown): boolean {
   return e instanceof Refused && e.status === 404;
 }
 
+/**
+ * A fetch that ends.
+ *
+ * An insert locks the pane until its markup and parts have arrived, and a
+ * connection that stalls rather than fails never answers either way: the pane
+ * stayed on "Inserting…" for as long as the browser cared to wait. Every host
+ * call already had a budget; this is the same one for the site's own files.
+ */
+function inTime<T>(path: string, work: () => Promise<T>): Promise<T> {
+  return withTimeout(work(), BUDGET.fetch, `${path} to arrive`);
+}
+
 async function getText(path: string): Promise<string> {
-  const response = await fetch(path);
-  if (!response.ok) throw new Refused(path, response.status);
-  return response.text();
+  return inTime(path, async () => {
+    const response = await fetch(path);
+    if (!response.ok) throw new Refused(path, response.status);
+    return response.text();
+  });
 }
 
 async function getBytes(path: string): Promise<Uint8Array> {
-  const response = await fetch(path);
-  if (!response.ok) throw new Refused(path, response.status);
-  return new Uint8Array(await response.arrayBuffer());
+  return inTime(path, async () => {
+    const response = await fetch(path);
+    if (!response.ok) throw new Refused(path, response.status);
+    return new Uint8Array(await response.arrayBuffer());
+  });
 }
 
 /** The index, fetched once. */

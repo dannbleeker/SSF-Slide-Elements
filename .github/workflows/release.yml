@@ -14,13 +14,23 @@ on:
         required: true
         type: string
 
+# Read only here. The checks install and run several hundred packages, and none
+# of them has any business holding a token that can publish. The one job that can
+# is `publish`, below, which installs nothing.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   release:
     runs-on: ubuntu-latest
     steps:
+      # Run against another branch, this would tag and publish work that nobody
+      # merged. The form offers every branch, so the workflow has to refuse.
+      - name: A release is cut from main
+        run: |
+          test "$GITHUB_REF" = "refs/heads/main" || {
+            echo "run this from main, not $GITHUB_REF"; exit 1;
+          }
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
@@ -65,7 +75,7 @@ jobs:
         run: |
           for m in manifest-prod.xml manifest-prod.json; do
             echo "--- $m"
-            npx --yes office-addin-manifest validate "$m"
+            npx --yes office-addin-manifest@3.0.1 validate "$m"
             # The tool prints "The manifest is valid." for XML and NOTHING AT
             # ALL for JSON, so a JSON line in this log is otherwise a filename
             # followed by silence — indistinguishable from a file it skipped.
@@ -149,6 +159,14 @@ jobs:
           set -e
           kill "$vite"
           exit "$code"
+
+  publish:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
 
       - name: Write the release notes
         run: |

@@ -85,6 +85,9 @@ vi.mock("../src/office/powerpoint.js", () => ({
     // own read is the second call — runs all the way through underneath it.
     const hold = host.holdRead;
     host.holdRead = undefined;
+    const during = host.duringRead;
+    host.duringRead = undefined;
+    during?.();
     if (deckBase64 === undefined) return Promise.reject(new Error("no deck in a test runner"));
     const answer = { base64: deckBase64, bytes: 1, ms: 1 };
     return hold ? hold.then(() => answer) : Promise.resolve(answer);
@@ -220,19 +223,20 @@ async function waitFor(what: string, done: () => unknown, ticks = WAIT_TICKS): P
   }
   throw new Error(`waited ${(ticks * 5) / 1000}s for ${what}, and it never happened`);
 }
-const spliced: { target: string; slide: number; notice: string }[] = [];
+const spliced: { target: string; slide: number; notice: string; group: boolean }[] = [];
 /** Every store fetch, with the library size the store answering it was built for. */
 const storeFetches: { size: string; what: string }[] = [];
 vi.mock("../src/core/splice/splice.js", () => ({
   splice: async (request: {
     slide: number;
-    options: { target: string };
+    options: { target: string; group: boolean };
     store: (path: string) => Promise<unknown>;
   }) => {
     // The notice AS IT STANDS when this cycle starts, so a case can see whether
     // a run of several says where it has got to or freezes on one sentence.
     spliced.push({
       target: request.options.target,
+      group: request.options.group,
       slide: request.slide,
       notice: document.querySelector(".notice")?.textContent ?? "",
     });
@@ -384,6 +388,8 @@ const host = {
   held: 0,
   /** Set to hold the next `readDeck` open, so something else can finish under it. */
   holdRead: undefined as Promise<void> | undefined,
+  /** Run while the next deck read is in flight, once: the user dragging a slide under it. */
+  duringRead: undefined as (() => void) | undefined,
   /** Set to hold the splice open just before it fetches a carried part. */
   spliceHold: undefined as Promise<void> | undefined,
   /** Every position the pane asked the host to delete, in order. */
@@ -614,10 +620,10 @@ function showEveryCategory(pane: HTMLElement): void {
  * the state of a test that has already finished, and the last one to redraw
  * wins. That is not a flaky test, it is a test asserting about the wrong pane.
  */
-const bound: [string, EventListener][] = [];
+const bound: [string, EventListener, AddEventListenerOptions | undefined][] = [];
 const addToDocument = document.addEventListener.bind(document);
 document.addEventListener = ((type: string, fn: EventListener, options?: AddEventListenerOptions) => {
-  bound.push([type, fn]);
+  bound.push([type, fn, options]);
   addToDocument(type, fn, options);
 }) as typeof document.addEventListener;
 
@@ -649,7 +655,9 @@ window.addEventListener = ((type: string, fn: EventListener, options?: AddEventL
  * found again the first time a case reopened the pane twice.
  */
 function detachPanes(): void {
-  for (const [type, fn] of bound.splice(0)) document.removeEventListener(type, fn);
+  // With its options, because a listener taken off without the `capture` it was
+  // put on with is not taken off at all.
+  for (const [type, fn, options] of bound.splice(0)) document.removeEventListener(type, fn, options);
   for (const [type, fn] of boundToWindow.splice(0)) window.removeEventListener(type, fn);
 }
 
@@ -738,6 +746,7 @@ afterEach(async () => {
   host.missCountAt = 0;
   host.url = undefined;
   host.holdRead = undefined;
+  host.duringRead = undefined;
   host.spliceHold = undefined;
   host.followed = 0;
   host.selectedSlides = undefined;
@@ -1312,6 +1321,158 @@ describe("pressing a tile", () => {
     pane.querySelector<HTMLElement>('[data-action="tile"]')?.click();
     await waitFor("the insert to reach a footer", () => pane.querySelector(".outcome"));
     expect(pane.querySelector(".outcome")?.textContent).toContain("The insert was refused");
+  });
+});
+
+/**
+ * What a real mouse does to a tile, in the order a browser does it.
+ *
+ * `.click()` fires a click and nothing else. A hand presses first, the press
+ * moves the focus, and only then does the button come up — and the browser
+ * fires the click only if the element pressed is still there to be released on.
+ */
+describe("a mouse button held on the pane", () => {
+  async function tileReady(): Promise<{ pane: HTMLElement; tile: HTMLElement }> {
+    indexMode = "ok";
+    const pane = await openPane();
+    await settle();
+    showFirstCategory(pane);
+    return { pane, tile: pane.querySelector('[data-action="tile"]') as HTMLElement };
+  }
+
+  function press(tile: HTMLElement): void {
+    tile.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0, buttons: 1 }));
+    tile.focus();
+  }
+
+  it("keeps the tile under the pointer until the button is let go, so the FIRST click inserts", async () => {
+    const { pane, tile } = await tileReady();
+    press(tile);
+    expect(tile.isConnected, "the press redrew the pane from under the pointer").toBe(true);
+    tile.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, button: 0 }));
+    expect(tile.isConnected, "the release redrew before the click that follows it").toBe(true);
+    tile.click();
+    await waitFor("the insert to reach a footer", () => pane.querySelector(".outcome"));
+  });
+
+  it("draws what it held back once the button is up", async () => {
+    // Released somewhere that is not a click: the choice the press made still
+    // has to reach the screen.
+    const { pane, tile } = await tileReady();
+    press(tile);
+    expect(pane.querySelector('[data-action="tile"][aria-current="true"]'), "drawn while held").toBeNull();
+    document.dispatchEvent(new MouseEvent("mouseup", { bubbles: true, button: 0 }));
+    // At once, and not when the preview's own timer next happens to redraw.
+    await settle();
+    await settle();
+    expect(pane.querySelector('[data-action="tile"][aria-current="true"]'), "never drawn").not.toBeNull();
+  });
+
+  it("notices a release it was never told about", async () => {
+    // Let go outside the task pane: no `mouseup` arrives, and a flag left up
+    // would freeze the pane for good. The next move says no button is down.
+    const { pane, tile } = await tileReady();
+    press(tile);
+    document.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, buttons: 1 }));
+    await settle();
+    expect(pane.querySelector('[data-action="tile"][aria-current="true"]'), "still held, so still waiting").toBeNull();
+    document.dispatchEvent(new MouseEvent("mousemove", { bubbles: true, buttons: 0 }));
+    await settle();
+    await settle();
+    expect(pane.querySelector('[data-action="tile"][aria-current="true"]'), "frozen for good").not.toBeNull();
+  });
+
+  it("does not hold anything back for a right-click", async () => {
+    const { pane, tile } = await tileReady();
+    tile.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 2, buttons: 2 }));
+    tile.focus();
+    expect(pane.querySelector('[data-action="tile"][aria-current="true"]')).not.toBeNull();
+  });
+});
+
+describe("a deck reordered while its bytes were being read", () => {
+  /**
+   * The bytes are cut by POSITION and aimed by id. Between the two is a read
+   * that has taken 40 seconds on a degraded web session, and a slide dragged in
+   * that window put one slide's copy in and took a different slide out.
+   */
+  async function ready(id: string): Promise<{ pane: HTMLElement; tile: HTMLElement }> {
+    indexMode = "ok";
+    host.slides = 6;
+    host.current = { index: 0, id: "256" };
+    deckBase64 = await Pkg.open(await makeDeck([{ paragraphs: [["First"]] }])).then((p) => p.toBase64());
+    const pane = await openPane();
+    await settle();
+    await quiet();
+    showEveryCategory(pane);
+    return { pane, tile: pane.querySelector(`[data-action="tile"][data-id="${id}"]`) as HTMLElement };
+  }
+
+  it("refuses the insert, touches nothing, and says why", async () => {
+    const { pane, tile } = await ready("one-box");
+    host.duringRead = () => moveSlide(4, 2);
+    tile.click();
+    await waitFor("the insert to answer", () => pane.querySelector(".outcome"));
+    await idle(pane);
+    expect(host.cycles, "a package was handed to a deck it was not cut from").toBe(0);
+    expect(host.removed).toEqual([]);
+    const said = pane.querySelector(".outcome")?.textContent ?? "";
+    expect(said).toContain("changed places while it was being read, so nothing was inserted. Try again.");
+  });
+
+  it("goes ahead when the host will not list its slides, which is not evidence of a move", async () => {
+    const { pane, tile } = await ready("one-box");
+    host.listsIds = false;
+    tile.click();
+    await waitFor("the insert to answer", () => pane.querySelector(".outcome"));
+    await idle(pane);
+    expect(host.cycles).toBe(1);
+  });
+});
+
+describe("the shortcut to the search box", () => {
+  it("leaves the browser's own shortcuts alone and still answers a shifted slash", async () => {
+    indexMode = "ok";
+    const pane = await openPane();
+    await settle();
+    const slash = (init: KeyboardEventInit): boolean => {
+      (document.activeElement as HTMLElement | null)?.blur();
+      const event = new KeyboardEvent("keydown", { key: "/", bubbles: true, cancelable: true, ...init });
+      document.body.dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+    expect(slash({ ctrlKey: true })).toBe(false);
+    expect(slash({ metaKey: true })).toBe(false);
+    expect(slash({ altKey: true })).toBe(false);
+    expect(slash({ shiftKey: true }), "a Danish keyboard types / with Shift").toBe(true);
+    expect((document.activeElement as HTMLElement).dataset["action"]).toBe("search");
+    expect(pane.isConnected).toBe(true);
+  });
+});
+
+describe("a suggested name", () => {
+  it("is remembered as the search it becomes, like one that was typed", async () => {
+    indexMode = "ok";
+    const pane = await openPane();
+    await settle();
+    const search = pane.querySelector('[data-action="search"]') as HTMLInputElement;
+    search.value = "markr circle";
+    search.dispatchEvent(new Event("input", { bubbles: true }));
+    const guess = pane.querySelector('[data-action="guess"]') as HTMLElement;
+    expect(guess, "nothing was suggested").not.toBeNull();
+    guess.click();
+    const kept = Object.values({ ...window.localStorage }).join();
+    expect(kept).toContain(`"query":"${guess.dataset["value"] ?? guess.textContent}"`);
+  });
+});
+
+describe("a bucket holding JSON that is not an object", () => {
+  it("opens on an empty pane rather than not at all", async () => {
+    indexMode = "ok";
+    window.localStorage.setItem("ssf-slide-elements", "null");
+    const pane = await openPane();
+    await settle();
+    await waitFor("the library to be drawn", () => pane.querySelector('[data-action="category"]'));
   });
 });
 
@@ -2916,6 +3077,67 @@ describe("removing a part from every slide it is on", () => {
     expect(outcome, "invited a press that would strand another copy").toContain("trying again would add another");
   });
 
+  it("says the deck MAY hold a slide too many when a read raises after the insert", async () => {
+    // Nothing said whether the copy landed, so "the rest are as they were" is a
+    // claim nobody checked — over a deck that may be a slide longer.
+    host.duringInsert = () => {
+      host.countRaises = true;
+    };
+    const pane = await askedToRemove();
+    (pane.querySelector('[data-action="remove-go"]') as HTMLElement).click();
+    const outcome = await ran(pane);
+    expect(outcome).toContain("may have a slide too many");
+    expect(outcome).not.toContain("The rest are as they were");
+  });
+
+  it("does not draw the slide as the pane found it at boot over an insert made since", async () => {
+    // The boot reads the deck too, with the tiles already clickable.
+    indexMode = "ok";
+    host.current = { index: 0, id: "256" };
+    deckBase64 = await deckWithStampOn([0]);
+    let release = (): void => {};
+    host.holdRead = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const pane = await openPane();
+    await settle();
+    showFirstCategory(pane);
+    (pane.querySelector('[data-action="tile"]') as HTMLElement).click();
+    await waitFor("the insert to finish while the boot read is held", () => pane.querySelector(".outcome"));
+    release();
+    await quiet();
+    (pane.querySelector('[data-action="tile"]') as HTMLElement).dispatchEvent(
+      new MouseEvent("mouseover", { bubbles: true }),
+    );
+    await waitFor("the preview card", () => pane.querySelector(".card"));
+    expect(pane.querySelectorAll(".ghost-held").length, "the slide as it was before the insert").toBe(0);
+  });
+
+  it("looks again at which slide the user is on once it is done", async () => {
+    // The selection is not followed while the pane is busy, and the user may
+    // have moved on during a run: the line under the header named the old slide.
+    host.current = { index: 0, id: "256" };
+    const pane = await askedToRemove();
+    host.duringInsert = () => {
+      host.current = { index: 2, id: "s2" };
+    };
+    (pane.querySelector('[data-action="remove-go"]') as HTMLElement).click();
+    await ran(pane);
+    await quiet();
+    expect(pane.querySelector(".slide")?.textContent).toContain("Slide 3");
+  });
+
+  it("removes nothing from a deck reordered while it was being read", async () => {
+    const pane = await askedToRemove();
+    host.duringRead = () => moveSlide(2, 0);
+    (pane.querySelector('[data-action="remove-go"]') as HTMLElement).click();
+    const outcome = await ran(pane);
+    expect(host.cycles).toBe(0);
+    expect(host.removed).toEqual([]);
+    expect(outcome).toContain("The removal did not start");
+    expect(outcome).toContain("nothing was removed. Try again.");
+  });
+
   it("does not cry stranded when the count disagrees but its delete LANDED", async () => {
     /**
      * The pair of the case above, and the reason a disagreeing count is no
@@ -3113,6 +3335,43 @@ describe("removing a part from every slide it is on", () => {
     // against the slide strip rather than merely reassuring.
     expect(notices[0]).toContain("1 of 3");
     expect(notices[2]).toContain("3 of 3");
+  });
+
+  it("keeps the options it was clicked with for the whole run, whatever the gear says meanwhile", async () => {
+    indexMode = "ok";
+    host.selectedSlides = [0, 2, 4];
+    host.current = { index: 0, id: "256" };
+    deckBase64 = await Pkg.open(await makeDeck([{ paragraphs: [["First"]] }])).then((p) => p.toBase64());
+    const pane = await openPane();
+    await settle();
+    showEveryCategory(pane);
+    (pane.querySelector('[data-action="gear"]') as HTMLElement).click();
+    const other = (): HTMLElement => pane.querySelector('[data-action="group"][aria-pressed="false"]') as HTMLElement;
+    expect(other(), "no unpressed grouping option to press mid-run").not.toBeNull();
+    host.duringInsert = () => other().click();
+    (pane.querySelector('[data-action="tile"][data-id="markeringer-1"]') as HTMLElement).click();
+    await idle(pane);
+    expect(spliced.length).toBe(3);
+    expect(new Set(spliced.map((one) => one.group)).size, "the run changed how it groups halfway").toBe(1);
+  });
+
+  it("says the deck MAY hold a slide too many when a read raises inside a stamping run", async () => {
+    indexMode = "ok";
+    host.selectedSlides = [0, 2, 4];
+    host.current = { index: 0, id: "256" };
+    deckBase64 = await Pkg.open(await makeDeck([{ paragraphs: [["First"]] }])).then((p) => p.toBase64());
+    const pane = await openPane();
+    await settle();
+    showEveryCategory(pane);
+    host.duringInsert = () => {
+      if (host.cycles === 2) host.countRaises = true;
+    };
+    (pane.querySelector('[data-action="tile"][data-id="markeringer-1"]') as HTMLElement).click();
+    await idle(pane);
+    const outcome = pane.querySelector(".outcome")?.textContent ?? "";
+    expect(outcome).toContain("1 of 3");
+    expect(outcome).toContain("may have a slide too many");
+    expect(outcome).not.toContain("The rest are as they were");
   });
 
   it("stops a several-slide run between cycles when Stop is pressed, leaving the rest untouched", async () => {

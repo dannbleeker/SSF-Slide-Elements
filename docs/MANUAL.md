@@ -49,8 +49,7 @@ small file that says where that page is.
 ## The pane
 
 Open it from the ribbon: **Script Lab** is not it — look for **Slide elements**.
-The pane shows which build you are running, seven characters in the header on
-the right, and then one of three screens.
+The pane shows one of three screens.
 
 **Loading the library.** The catalogue is fetched from the add-in's own site.
 It is about 190 KB and takes a moment; an element's own markup and pictures are
@@ -196,7 +195,7 @@ If your PowerPoint is below the floor (see
 [which PowerPoint](#why-the-version-it-needs-is-checked-when-the-pane-opens)) the pane
 says so instead, and draws no button at all.
 
-If the pane shows its header and nothing else, PowerPoint could not fetch
+If the pane says it could not load Office.js, PowerPoint could not fetch
 Microsoft's `office.js` library — see
 [When something goes wrong](#when-something-goes-wrong).
 
@@ -374,8 +373,7 @@ itself, which is hosted at
 onto your machine.
 
 Download **`manifest-prod.xml`** from the
-[latest release](https://github.com/dannbleeker/SSF-Slide-Elements/releases/latest)
-once there is one, or take
+[latest release](https://github.com/dannbleeker/SSF-Slide-Elements/releases/latest), or take
 [the file on `main`](https://github.com/dannbleeker/SSF-Slide-Elements/raw/main/manifest-prod.xml),
 which is the same pointer. Both name the same hosted page, so the pane you get
 is the same either way — the manifest is only a pointer, and it is the pointer
@@ -423,17 +421,18 @@ there.
 
 ## When something goes wrong
 
-- **The pane shows its header and nothing else, or a sentence naming
-  `appsforoffice.microsoft.com`.** PowerPoint could not fetch Microsoft's
+- **The pane says it could not load Office.js, or shows its header and
+  nothing else.** PowerPoint could not fetch Microsoft's
   `office.js` library, which every add-in needs. That is a network or proxy
-  rule on your side rather than a fault in the add-in; check that address is
-  reachable, then close and reopen the pane.
+  rule on your side rather than a fault in the add-in; check that
+  `appsforoffice.microsoft.com` is reachable, then close and reopen the pane.
 - **The pane says your PowerPoint does not have PowerPointApi 1.2.** There is
   no way around that one short of a newer PowerPoint: a current Microsoft 365,
   PowerPoint 2021, or PowerPoint on the web. The message on screen names them
   too.
-- **Anything else:** note the build code in the pane's header and write to
-  [support](https://ssf-slide-elements.struktureretsundfornuft.dk/support.html).
+- **Anything else:** press the ⚙ and then **Report a problem**. It opens the
+  [support page](https://ssf-slide-elements.struktureretsundfornuft.dk/support.html)
+  with the build you are running already filled in.
 
 ## Limits
 

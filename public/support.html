@@ -122,9 +122,10 @@
 
   <p>It turns a report into something reproducible, and usually saves a round trip:</p>
   <ul>
-    <li><strong>The build code.</strong> The task pane prints it in its own header, on the right:
-      seven characters, like <code>4faaae5</code>. It says exactly which version you were running.</li>
-    <li><strong>Which PowerPoint:</strong> on the web, Windows, or Mac.</li>
+    <li><strong>The build code.</strong> Seven characters, like <code>4faaae5</code>, saying exactly
+      which version you were running. Press the ⚙ in the pane and then <strong>Report a
+      problem</strong>: it opens this page with the code already filled in above.</li>
+    <li><strong>Which PowerPoint:</strong> on the web, Windows, Mac or iPad.</li>
     <li><strong>What you did, and what happened instead.</strong></li>
     <li><strong>The deck, if you can share it.</strong> A file says more than a description of one.
       Do not send anything confidential. A cut-down deck that still shows the problem is better for
@@ -137,7 +138,7 @@
       to read your deck and insert into it. PowerPoint 2013 does not have it, so on an old enough
       PowerPoint the add-in installs and then tells you it cannot run. There is no way around that
       one short of a newer PowerPoint.</li>
-    <li><strong>Does the pane show its header and nothing else?</strong> PowerPoint could not fetch
+    <li><strong>Does the pane say it could not load Office.js?</strong> PowerPoint could not fetch
       Microsoft's <code>office.js</code> library, which every add-in needs. That is a network or
       proxy rule on your side; check that <code>appsforoffice.microsoft.com</code> is reachable, then
       close and reopen the pane.</li>
@@ -161,8 +162,8 @@
 </main>
 
 <!--
-  The only script on this site, and it is eighteen lines because of what it is
-  allowed to do: read three named values out of this page's OWN address and show
+  The only script on this site, and it is short because of what it is allowed to
+  do: read three named values out of this page's OWN address and show
   them. It fetches nothing, stores nothing and sends nothing — there is nowhere
   for it to send anything to, which is the promise the privacy page makes.
 
@@ -182,10 +183,13 @@
     // go into the address in the first place.
     var PLATFORMS = { PC: "Windows", OfficeOnline: "the web", Mac: "Mac", iOS: "iPad", Android: "Android", Universal: "Universal" };
     var HOSTS = { PowerPoint: "PowerPoint" };
+    // Only what is WRITTEN in a list. Every object also answers for words like
+    // "constructor", and a link naming one put a line of code on the page.
+    function listed(list, v) { return Object.prototype.hasOwnProperty.call(list, v) ? list[v] : undefined; }
     var ALLOWED = {
       build: { label: "Build", allow: function (v) { return /^[0-9a-f]{7,40}$/.test(v) ? v : undefined; } },
-      host: { label: "App", allow: function (v) { return HOSTS[v]; } },
-      platform: { label: "Running in", allow: function (v) { return PLATFORMS[v]; } },
+      host: { label: "App", allow: function (v) { return listed(HOSTS, v); } },
+      platform: { label: "Running in", allow: function (v) { return listed(PLATFORMS, v); } },
     };
     var found = new URLSearchParams(window.location.search);
     var list = document.getElementById("from-pane-list");

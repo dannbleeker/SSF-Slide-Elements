@@ -109,14 +109,14 @@ function table(id: number, box: Box, cols: number[], rows: number[]): string {
  * A connector, which states the shape ids it is glued to as REFERENCES.
  *
  * `<a:stCxn id>` and `<a:endCxn id>` are the only numeric `id` attributes the
- * committed library carries outside `<p:cNvPr>` — measured 2026-09-14 over both
- * decks, which hold one of each, valued 41 and 8. The two other `id` attributes
- * in there, on `<a:fld>` and `<a16:creationId>`, are GUIDs.
+ * committed library carries outside `<p:cNvPr>`: seven of the 106 elements in
+ * each deck have connectors glued this way, counted 2026-12-24. The two other
+ * `id` attributes in there, on `<a:fld>` and `<a16:creationId>`, are GUIDs.
  */
-function cxn(id: number, box: Box, attachedTo: number): string {
+function cxn(id: number, box: Box, attachedTo: number, endsOn = attachedTo): string {
   return (
     `<p:cxnSp ${NS}><p:nvCxnSpPr><p:cNvPr id="${id}" name="Lige forbindelse ${id}"/>` +
-    `<p:cNvCxnSpPr><a:stCxn id="${attachedTo}" idx="3"/><a:endCxn id="${attachedTo}" idx="1"/></p:cNvCxnSpPr>` +
+    `<p:cNvCxnSpPr><a:stCxn id="${attachedTo}" idx="3"/><a:endCxn id="${endsOn}" idx="1"/></p:cNvCxnSpPr>` +
     `<p:nvPr/></p:nvCxnSpPr><p:spPr>${xfrm(box)}<a:prstGeom prst="line"><a:avLst/></a:prstGeom></p:spPr></p:cxnSp>`
   );
 }
@@ -276,6 +276,39 @@ describe("ids the destination slide is not already using", () => {
     const ids = topLevel(fragment).flatMap((shape) => shapeIds(shape));
     expect(ids).toEqual(["100", "101", "102", "103", "104"]);
     expect(next, "the first id still free, so a second element can carry on from it").toBe(105);
+  });
+
+  /** What each connector end names, in document order; `-` for an end that names nothing. */
+  function ends(fragment: Document): string[] {
+    return topLevel(fragment)
+      .flatMap((shape) => [...elements(shape, A_NS, "stCxn"), ...elements(shape, A_NS, "endCxn")])
+      .map((end) => end.getAttribute("id") ?? "-");
+  }
+
+  it("keeps a connector on the shapes it was drawn on, one of them declared after it", () => {
+    // Left at 2 and 3, both ends glue the line to whatever the user's own slide
+    // calls 2 and 3 — its title, usually.
+    const fragment = parseFragment(sp(2) + cxn(9, [0, 0, 10, 10], 2, 3) + sp(3));
+    renumber(fragment, 100);
+    expect(ends(fragment)).toEqual(["100", "102"]);
+  });
+
+  it("lets go of an end whose shape did not come along, rather than gluing it to a stranger", () => {
+    const fragment = parseFragment(sp(2) + cxn(9, [0, 0, 10, 10], 2, 77));
+    renumber(fragment, 100);
+    expect(ends(fragment)).toEqual(["100"]);
+  });
+
+  it("follows the frame and not its fallback picture when both state one id", () => {
+    const fragment = parseFragment(alternate(4, 4) + cxn(9, [0, 0, 10, 10], 4));
+    renumber(fragment, 100);
+    expect(ends(fragment)).toEqual(["100", "100"]);
+  });
+
+  it("numbers from the ordinary ids when the slide holds one at the top of the range", () => {
+    // PowerPoint reads a shape id as a signed 32-bit number; one more than the
+    // largest is a file it repairs.
+    expect(highestShapeId(tree(sp(12), sp(2_147_483_647)))).toBe(12);
   });
 
   it("answers the same first free id when the fragment has nothing to renumber", () => {
@@ -919,6 +952,13 @@ describe("the committed library", () => {
       const fragment = parseFragment(el.markup.xml);
       const next = renumber(fragment, 5000);
       const ids = topLevel(fragment).flatMap((shape) => shapeIds(shape));
+      const before = parseFragment(el.markup.xml);
+      const glued = (doc: Document): string[] =>
+        topLevel(doc)
+          .flatMap((shape) => [...elements(shape, A_NS, "stCxn"), ...elements(shape, A_NS, "endCxn")])
+          .map((end) => end.getAttribute("id") ?? "");
+      if (glued(fragment).length !== glued(before).length) problems.push(`${size} ${el.id}: a connector let go`);
+      if (glued(fragment).some((id) => !ids.includes(id))) problems.push(`${size} ${el.id}: glued to a stranger`);
       if (new Set(ids).size !== ids.length) problems.push(`${size} ${el.id}: two shapes share an id`);
       if (next !== 5000 + ids.length) problems.push(`${size} ${el.id}: answered ${next} after ${ids.length} shapes`);
     }

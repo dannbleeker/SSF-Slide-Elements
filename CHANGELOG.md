@@ -45,6 +45,51 @@ and this project uses [semantic versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
+- **The first click on an element inserts it.** With a mouse, the first click
+  only selected the tile and it took a second one to insert. One click is
+  enough now, as the manual always said.
+
+- **Lines stay attached to their boxes.** In the hierarchies and other elements
+  with connector lines, the lines arrived attached to whatever your own slide
+  had first — often its title — so moving a box left its line behind, and moving
+  your title dragged somebody else's line about. Each line now arrives attached
+  to the boxes it was drawn between.
+
+- **Removing an element lets go of any line you had drawn to it.** The line
+  stays, loose at that end, as when you delete a box yourself. Before, it kept
+  the number of the box that was gone, and the next element you inserted could
+  take that number and find your line attached to it.
+
+- **Moving a slide while the add-in is reading the deck can no longer cost you
+  a slide.** Reading a big deck can take a while, and a slide dragged during
+  those seconds could be replaced by a copy of a different one. The add-in now
+  notices, changes nothing, and asks you to try again.
+
+- **Taking an element off a slide leaves your own shapes alone** even when one
+  of them shares an internal number with the element, and leaves an empty group
+  of yours where it was.
+
+- **A run that is cut short says when it does not know.** If PowerPoint stopped
+  answering halfway through a slide, the message said the rest of the deck was
+  as it was, without having checked. It now says the deck may have a slide too
+  many. A run also keeps the options it started with if you change them while it
+  works.
+
+- **A download that stalls no longer leaves the pane stuck on "Inserting…".**
+  It gives up after a minute and says so.
+
+- **The privacy page says what the add-in really asks the network for.** It
+  said "no requests of any kind"; the add-in does fetch its own element library
+  from its own site. Nothing about you or your presentation goes with those
+  requests, then or now. The support page and the manual no longer send you
+  looking for a build code in the pane's header, where it has not been since
+  September, and the support page ignores nonsense in a link that opens it.
+
+- **Small things.** Ctrl+/ and Cmd+/ are left to PowerPoint and the browser, a
+  suggested search is remembered like one you typed, the line saying which slide
+  you are on is right after a removal, and damaged saved settings no longer stop
+  the pane from opening.
+
 - **A run that stops no longer tells you nothing changed when it left a copy
   behind.** Stamping or removing across several slides works one slide at a
   time, and each step checks the deck got one slide longer before it takes the
@@ -55,7 +100,6 @@ and this project uses [semantic versioning](https://semver.org/spec/v2.0.0.html)
   two actually happened and says "the deck has a slide too many" when it did,
   and on a PowerPoint that will not tell it, it says it could not confirm rather
   than guessing. Found by running it on a real PowerPoint, not by reading it.
-
 
 - **After Ctrl+Z, Undo now tells you your own slide is back.** If you take an
   insert back with PowerPoint's own Ctrl+Z twice — which is what the manual

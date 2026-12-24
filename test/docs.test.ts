@@ -152,6 +152,21 @@ describe("the manual keeps up with the pane", () => {
     }
   });
 
+  it("does not send a reader to the pane's header for a build code that is not there", () => {
+    // It moved onto the root element on 2026-09-16, where a reader cannot see
+    // it, and three sentences went on pointing at the header.
+    const html = readFileSync("src/pane/taskpane.html", "utf8");
+    expect(/<header>([\s\S]*?)<\/header>/.exec(html)?.[1]).not.toContain("build");
+    for (const [name, text] of [
+      ["the manual", manual],
+      ["the support page", readFileSync("public/support.html", "utf8")],
+    ] as const) {
+      expect(text.replace(/\s+/g, " "), `${name} says the header shows the build`).not.toMatch(
+        /in (its own|the pane's|the) header(,| and| on)/,
+      );
+    }
+  });
+
   it("says which parts are not built yet, rather than describing them as shipped", () => {
     // The manual documents a design that is ahead of the code. That is fine as
     // long as it never claims to be behind it, and as long as the promise is

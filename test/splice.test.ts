@@ -1599,9 +1599,9 @@ describe("what the user does to the element afterwards", () => {
    * stamping collides with, a carried part the removal orphans badly. That is
    * what a sweep is for.
    *
-   * The removal is the other reason. It is the one feature no host round has
-   * exercised (`docs/BACKLOG.md`), so the engine's own evidence is all there
-   * is, and evidence from one element is evidence about one element.
+   * The removal is the other reason. The host rounds that exercised it did so
+   * with a stamp or two (`docs/DESIGN.md` section 15), and evidence from one
+   * element is evidence about one element.
    */
   it("survives an ungroup and comes off again, for every element in both libraries", async () => {
     const deck = await makeDeck([{ paragraphs: [["First"]] }, { paragraphs: [["Second"]] }]);

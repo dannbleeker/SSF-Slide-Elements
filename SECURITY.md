@@ -14,9 +14,11 @@ Worth stating plainly, because a presentation is often confidential.
   is what an insert is here. Office.js has no call that puts arbitrary markup
   onto a slide, so the add-in reads the open deck through `getFileAsync`,
   changes the package, hands it back through one `insertSlidesFromBase64`, and
-  removes the slide it replaced. It reads the deck once per insert and keeps
-  one copy afterwards, so Undo has something to put back; that copy is dropped
-  when you insert again or close the pane.
+  removes the slide it replaced. It reads the deck once per insert or removal,
+  once when the pane opens to learn the slide size, and once each time you ask
+  "See what this deck already uses". After an insert it keeps one copy, so Undo
+  has something to put back; that copy is dropped when you insert again, remove
+  an element from the deck or close the pane.
 - **All of that happens on your own machine.** The element library is static
   files on the add-in's own site, built from the owner's own deck; your
   presentation is read and written through Microsoft's Office JavaScript

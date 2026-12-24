@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { Store, carriedTypes, dirOf, libraryFor, loadIndex, nameOfRatio, type Index } from "../src/pane/catalogue.js";
+import { BUDGET } from "../src/host/timeout.js";
 
 /**
  * The one file in the add-in that touches the network.
@@ -218,6 +219,28 @@ describe("the store", () => {
     // user was sent looking for a broken add-in instead of a flaky minute.
     serve({ "./catalogue/16x9/parts/ppt/media/x.png": { status: 503 } });
     await expect(new Store("16:9").part("ppt/media/x.png")).rejects.toThrow(/answered 503/);
+  });
+
+  it("gives up on a file that never arrives, and says which", async () => {
+    // A stalled connection answers neither way, and an insert holds the pane
+    // locked until its markup is here.
+    vi.useFakeTimers();
+    try {
+      vi.stubGlobal("fetch", () => new Promise(() => undefined));
+      const store = new Store("16:9");
+      const waits = [store.markup({ id: "one-box" } as never), store.part("ppt/media/x.png")].map((wait) =>
+        wait.then(
+          () => "arrived",
+          (e: unknown) => String(e),
+        ),
+      );
+      await vi.advanceTimersByTimeAsync(BUDGET.fetch);
+      const [markup, part] = await Promise.all(waits);
+      expect(markup).toContain("one-box.json");
+      expect(part).toContain("x.png");
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it("raises for a request that never got a status at all", async () => {

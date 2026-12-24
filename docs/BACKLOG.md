@@ -63,6 +63,18 @@ Left:
    **Left: re-upload the five screenshots in Partner Center and resubmit.** The
    owner's, like the first submission.
 
+### An animation on an element that is then removed
+
+Low, and a question for a host before it is work. Give an inserted stamp an
+entrance animation, then press "Remove from N slides": the rebuilt slide keeps a
+`<p:spTgt>` naming a shape that is no longer on it. **Not measured**: whether
+PowerPoint drops such a target when it reads the package or keeps it, in which
+case the next insert can take the freed number and inherit the animation. If a
+round finds it kept, `removeElement` should prune the timing node the way it
+already lets go of a connector end (`unglue`, 2026-12-24). Pruning it on a guess
+is the wrong trade: a timeline cut in the wrong place is a slide PowerPoint
+repairs.
+
 ## Settled — do not re-open
 
 ### The run's skip branch is defensive, not reachable by a COM deletion

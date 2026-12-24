@@ -324,11 +324,27 @@ export async function readShapeTags(pkg: Pkg, slidePath: string): Promise<Tagged
   // `removeElement` correct: it reads the tags back off a rebuilt slide it has
   // just edited in the cache, and `peek` hands back that same live document
   // rather than the bytes underneath it.
-  return pkg.peek(slidePath, (doc) => readTags(pkg, slidePath, doc, out));
+  for (const { shape: _shape, ...tagged } of await pkg.peek(slidePath, (doc) => taggedShapes(pkg, slidePath, doc))) {
+    out.push(tagged);
+  }
+  return out;
 }
 
-/** The body of `readShapeTags`, against a document somebody else is holding open. */
-async function readTags(pkg: Pkg, slidePath: string, doc: Document, out: TaggedShape[]): Promise<TaggedShape[]> {
+/**
+ * The body of `readShapeTags`, against a document somebody else is holding open,
+ * with the shapes themselves.
+ *
+ * For a caller about to CHANGE them. A shape id is what the file calls a shape
+ * and not an identity: PowerPoint opens a slide holding the same id twice, and
+ * decks from other generators do. Removing "the shape with id 5" then took the
+ * user's own shape 5 along with ours.
+ */
+export async function taggedShapes(
+  pkg: Pkg,
+  slidePath: string,
+  doc: Document,
+): Promise<(TaggedShape & { shape: Element })[]> {
+  const out: (TaggedShape & { shape: Element })[] = [];
   const cSld = child(doc.documentElement, P_NS, "cSld");
   const spTree = cSld ? child(cSld, P_NS, "spTree") : undefined;
   if (!spTree) return out;
@@ -379,6 +395,7 @@ async function readTags(pkg: Pkg, slidePath: string, doc: Document, out: TaggedS
           element,
           ...(catalogue === undefined ? {} : { catalogue }),
           shapeId: idOf(shape) ?? "",
+          shape,
         });
         continue;
       }

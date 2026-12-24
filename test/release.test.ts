@@ -197,6 +197,17 @@ describe("the release workflow", () => {
     expect(workflow).not.toMatch(/^\s+push:/m);
   });
 
+  it("gives the token that can publish to the one job that installs nothing, on main only", () => {
+    const publish = workflow.indexOf("\n  publish:\n");
+    expect(publish, "no job of its own publishes").toBeGreaterThan(-1);
+    const [checks, after] = [workflow.slice(0, publish), workflow.slice(publish)];
+    expect(checks).not.toContain("contents: write");
+    expect(checks).toContain('test "$GITHUB_REF" = "refs/heads/main"');
+    expect(after).toMatch(/needs: release\n[^]*contents: write/);
+    expect(after).toContain("gh release create");
+    expect(after, "the job holding the token runs somebody's code").not.toMatch(/npm (ci|install|run)|npx/);
+  });
+
   it("runs the pre-flight before it creates anything", () => {
     // The order is the guarantee. A tag created before the checks is a release
     // that has to be yanked rather than refused.
@@ -215,7 +226,11 @@ describe("the release workflow", () => {
     // Both, not just the XML. The release attaches `manifest-prod.json` too and
     // the note points administrators deploying to a whole tenant at it, so the
     // highest-consequence artifact here was the one no external authority read.
-    expect(workflow).toContain("office-addin-manifest validate");
+    // Pinned, and to one version in both places: `npx` fetches whatever the name
+    // resolves to on the day, and runs it in the job that decides a release.
+    const pin = /office-addin-manifest@\d+\.\d+\.\d+ validate/;
+    expect(workflow).toMatch(pin);
+    expect(pin.exec(readFileSync(".github/workflows/ci.yml", "utf8"))?.[0]).toBe(pin.exec(workflow)?.[0]);
     for (const asset of RELEASE_ASSETS) {
       expect(workflow, `${asset} is shipped and not validated`).toMatch(
         new RegExp(`for m in[^\\n]*${asset.replace(".", "\\.")}`),
@@ -300,5 +315,7 @@ describe("the deploy waits for the same gate CI runs", () => {
     // artifact can be live before the checks finish.
     const pages = readFileSync(".github/workflows/pages.yml", "utf8");
     expect(pages, "deploy does not wait for the gate").toMatch(/deploy:\s*\n\s*needs: gate/);
+    // And the gate, which runs the whole toolchain, cannot deploy by itself.
+    expect(pages.slice(0, pages.indexOf("\n  deploy:"))).not.toMatch(/(pages|id-token): write/);
   });
 });

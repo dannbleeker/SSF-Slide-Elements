@@ -10,8 +10,6 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: pages
@@ -98,6 +96,11 @@ jobs:
 
   deploy:
     needs: gate
+    # Only the job that deploys may deploy: the gate runs the whole toolchain.
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
@@ -158,10 +161,11 @@ jobs:
       # `release.yml` gives at its own copy: a pipe runs in a subshell, and a
       # `curl` that fails inside one does not fail the step.
       - name: The deploy actually serves the pane
+        env:
+          PAGE: ${{ steps.deploy.outputs.page_url }}
         run: |
-          page="${{ steps.deploy.outputs.page_url }}"
           for path in taskpane.html assets/icon-32.png support.html privacy.html; do
-            echo "checking ${page}${path}"
+            echo "checking ${PAGE}${path}"
             curl --fail --silent --show-error --location --retry 5 --retry-delay 5 --retry-all-errors \
-              --output /dev/null "${page}${path}"
+              --output /dev/null "${PAGE}${path}"
           done
