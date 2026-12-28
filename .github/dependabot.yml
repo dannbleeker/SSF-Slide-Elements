@@ -13,8 +13,8 @@ updates:
         dependency-type: development
     ignore:
       # @types/node's major tracks the Node major it describes, and this repo
-      # pins Node 22 in `.nvmrc`, which every workflow reads (`engines` only
-      # floors it at >=22). Types ahead of the
+      # pins Node 26 in `.nvmrc`, which every workflow reads (moved from 22 on
+      # 2026-12-28; `engines` still admits 22 and 24). Types ahead of the
       # runtime are the dangerous direction — they typecheck an API the runtime
       # may not have, so the failure lands at run time with a green build
       # behind it. A sibling measured the honest limit of that claim: its whole

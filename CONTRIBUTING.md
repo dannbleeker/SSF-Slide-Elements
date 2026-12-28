@@ -7,7 +7,8 @@ npm install
 npm test
 ```
 
-Node 22 (`.nvmrc`).
+Node 26 (`.nvmrc`), which is what CI runs. Node 22.22.2 or later on the 22 line
+and 24.15 or later on 24 are still accepted (`engines` in `package.json`).
 
 `npm run dev` serves the pane over plain HTTP, which is what you want for
 looking at it in a browser. Sideloading it into PowerPoint needs HTTPS on

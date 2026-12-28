@@ -7,6 +7,12 @@ and this project uses [semantic versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Changed
+
+- **The project is built and tested on Node 26**, moved from Node 22, whose
+  support ends in April 2027. Node 22.22.2 or later and 24.15 or later still
+  work. For contributors only; the add-in itself does not change.
+
 ### Added
 
 - **Search shows what it matched.** The words you typed are now picked out in
