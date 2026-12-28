@@ -35,7 +35,7 @@ function uint8ArrayWith(fromBase64: unknown, toBase64: unknown): Uint8ArrayConst
   // does nothing at all — so on any platform that really has the standard
   // pair, a fake built to have it taken away still had it, and every case
   // below that asks for a slower route would have been handed the fastest.
-  // It reads as correct here only because this Node has neither.
+  // On Node 22, which has neither, deleting would have read as correct.
   Object.defineProperty(stripped, "fromBase64", { value: fromBase64 });
   Object.defineProperty(stripped.prototype, "toBase64", { value: toBase64 });
   return stripped;
@@ -88,11 +88,12 @@ function half(which: "fromBase64" | "toBase64" | "atob" | "btoa"): typeof global
  * Run something with the standard pair in place, whether or not this platform
  * has it.
  *
- * Chromium has `Uint8Array.fromBase64` from 133 and Node from 22.13. The Node
- * running this suite has neither — so the route the PANE takes is the one route
- * this file never executed, while the module's own comment says all three are
- * held against each other. Coverage said the same thing out loud: the two lines
- * that call the standard pair were never reached.
+ * Chromium has `Uint8Array.fromBase64` from 133 and Node 26 has it; Node 22,
+ * which this suite ran on until 2026-12-28 and `engines` still admits, has
+ * neither half — so the route the PANE takes was the one route this file never
+ * executed, while the module's own comment says all three are held against each
+ * other. Coverage said the same thing out loud: the two lines that call the
+ * standard pair were never reached.
  *
  * The stand-in is `Buffer`, and that is deliberate: what is being checked is
  * that the module CALLS the pair correctly — the static one on the constructor,
@@ -166,7 +167,7 @@ describe("the base64 routes", () => {
 
   it("takes the standard pair where there is one, and reaches it the way the platform names it", () => {
     // The route the pane takes on any current Chromium, and the one this file
-    // could not run: the suite's Node has neither half of the pair. The lines
+    // could not run on Node 22, which has neither half of the pair. The lines
     // that call them were reached by nothing until this case existed.
     withStandardPair(() => {
       expect(routeFor(only("standard", "buffer", "browser"))).toBe("standard");

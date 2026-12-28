@@ -24,8 +24,8 @@
  * Three routes, best first, because no single one is available everywhere:
  *
  * 1. **`Uint8Array.fromBase64` / `toBase64`** — the standard pair. Chromium has
- *    it from 133 and Node from 22.13; the Node running this suite does not, so
- *    it is tried and not assumed.
+ *    it from 133 and Node 26 has it (measured on 26.15.1); Node 22 does not
+ *    (22.24.0), and `engines` still admits 22, so it is tried and not assumed.
  * 2. **`Buffer`** — Node, which is the suite, the scripts and nothing a user
  *    runs.
  * 3. **`atob` / `btoa`** — every browser including the WebView the pane lives
@@ -35,10 +35,10 @@
  * All three are exercised by `test/base64.test.ts` against each other, because
  * a fallback nobody runs is a fallback nobody has checked — and the one that
  * runs in the PANE is the one this suite would otherwise never take. That
- * sentence was not true when it was first written: the suite's Node has neither
- * half of the standard pair, so the two lines that call it were reached by
- * nothing. The pair is now stood in for with `Buffer` for the length of one
- * case, which checks that this module CALLS it correctly — the static one on
+ * sentence was not true when it was first written: the suite ran on Node 22,
+ * which has neither half of the standard pair, so the two lines that call it
+ * were reached by nothing. On Node 26 the real pair runs; on a Node without it,
+ * it is stood in for with `Buffer` for the length of one case, which checks that this module CALLS it correctly — the static one on
  * the constructor, the instance one on the bytes.
  */
 
